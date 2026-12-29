@@ -27,12 +27,11 @@ try {
     }
 
     $prefix = "http://+:8765/keypanel/"
-    $sid = "*S-1-5-32-545" # BUILTIN\Users
-
+    
     Write-Host "Configuring KeyPanel HTTP listener permission..."
     $urlAcl = (& netsh.exe http show urlacl "url=$prefix" 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0 -or $urlAcl -notmatch [regex]::Escape($prefix)) {
-        & netsh.exe http add urlacl "url=$prefix" "user=$sid"
+        & netsh.exe http add urlacl "url=$prefix" "sddl=D:(A;;GX;;;BU)"
         if ($LASTEXITCODE -ne 0) {
             throw "Could not reserve $prefix. netsh returned exit code $LASTEXITCODE."
         }
