@@ -11,6 +11,19 @@ Launch `KeyPanel.Companion.exe`. The KeyPanel icon appears in the Windows notifi
 
 Double-click the tray icon to show the pairing PIN. Keep the process running while connected.
 
+## Fixing receiver startup errors
+
+If Windows reports **Access is denied** when the receiver starts, close KeyPanel Companion, then right-click `KeyPanel.Companion\\Install-KeyPanel-Receiver.ps1` and choose **Run with PowerShell**. Approve the administrator prompt. The script creates the HTTP URL reservation for port 8765 and a Windows Firewall rule restricted to the **Private** network profile. Restart `KeyPanel.Companion.exe` afterward.
+
+If the error says the address or port is already in use, close any other KeyPanel Companion instance first. To identify the process using the port, run this in PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8765 -State Listen | Select-Object LocalAddress,LocalPort,OwningProcess
+Get-Process -Id (Get-NetTCPConnection -LocalPort 8765 -State Listen).OwningProcess
+```
+
+Do not expose port 8765 to the public internet.
+
 ## Pairing
 1. Connect the Windows PC and Android phone to the same private Wi-Fi network.
 2. Start the companion and use the tray menu to show its PIN.
