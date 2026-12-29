@@ -1,93 +1,175 @@
 using System.Net;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
-using System.Diagnostics;
+using System.Windows.Forms;
+using System.Drawing;
 
-const int Port = 8765;
-var pin = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
-if (string.IsNullOrWhiteSpace(pin)) pin = Random.Shared.Next(100000, 999999).ToString();
-Console.Title = "KeyPanel Windows Companion";
-Console.WriteLine("KEYPANEL WINDOWS COMPANION");
-Console.WriteLine("--------------------------");
-Console.WriteLine($"Pairing PIN: {pin}");
-Console.WriteLine($"Listening on port {Port}. Keep this window open.");
-Console.WriteLine("Allow KeyPanel through Windows Firewall on Private networks only.");
-Console.WriteLine("Press Ctrl+C to stop.");
+internal static class Program
+{
+    private const int Port = 8765;
+    private static string _pin = "";
+    private static HttpListener? _listener;
+    private static NotifyIcon? _tray;
+    private static ToolStripMenuItem? _statusItem;
+    private static CancellationTokenSource _shutdown = new();
 
-using var listener = new HttpListener();
-listener.Prefixes.Add($"http://+:{Port}/keypanel/");
-try { listener.Start(); }
-catch (HttpListenerException ex) {
-    Console.Error.WriteLine($"Could not start receiver: {ex.Message}");
-    Console.Error.WriteLine("Try running the companion once as Administrator to register the HTTP URL reservation, or use the included setup script.");
-    return;
-}
-while (listener.IsListening) {
-    HttpListenerContext ctx;
-    try { ctx = await listener.GetContextAsync(); } catch { break; }
-    if (!ctx.Request.IsWebSocketRequest) { ctx.Response.StatusCode = 400; ctx.Response.Close(); continue; }
-    _ = Handle(ctx, pin);
-}
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        _pin = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
+        if (string.IsNullOrWhiteSpace(_pin)) _pin = Random.Shared.Next(100000, 999999).ToString();
 
-static async Task Handle(HttpListenerContext context, string pin) {
-    WebSocket socket;
-    try { socket = (await context.AcceptWebSocketAsync(null)).WebSocket; }
-    catch { context.Response.Abort(); return; }
-    using (socket) {
-        var buffer = new byte[8192];
-        var authenticated = false;
-        while (socket.State == WebSocketState.Open) {
-            WebSocketReceiveResult result;
-            using var ms = new MemoryStream();
-            do {
-                result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                if (result.MessageType == WebSocketMessageType.Close) return;
-                ms.Write(buffer, 0, result.Count);
-                if (ms.Length > 65536) { await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "Message too large", CancellationToken.None); return; }
-            } while (!result.EndOfMessage);
-            try {
-                using var doc = JsonDocument.Parse(ms.ToArray());
-                var root = doc.RootElement;
-                var type = root.TryGetProperty("type", out var t) ? t.GetString() : "";
-                if (!authenticated) {
-                    authenticated = type == "auth" && root.TryGetProperty("pin", out var p) && p.GetString() == pin;
-                    await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN" });
-                    if (!authenticated) return;
-                    continue;
-                }
-                if (type == "monitor.get") {
-                    var memory = Native.Memory();
-                    await Send(socket, new { type = "monitor", cpu = Native.Cpu(), ramUsedMb = memory.used, ramTotalMb = memory.total, gpu = (double?)null, gpuAvailable = false, host = Environment.MachineName });
-                } else if (type == "key.tap") {
-                    var key = root.GetProperty("key").GetString() ?? "";
-                    if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Unsupported key" }); continue; }
-                    await Send(socket, new { type = "ok" });
-                } else if (type == "mouse.move") {
-                    Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32());
-                    await Send(socket, new { type = "ok" });
-                } else if (type == "mouse.click") {
-                    Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left");
-                    await Send(socket, new { type = "ok" });
-                } else if (type == "mouse.scroll") {
-                    Native.Scroll(root.GetProperty("delta").GetInt32());
-                    await Send(socket, new { type = "ok" });
-                } else if (type == "media") {
-                    var action = root.GetProperty("action").GetString() ?? "";
-                    var vk = action switch { "playPause" => 0xB3, "next" => 0xB0, "previous" => 0xB1, "volumeUp" => 0xAF, "volumeDown" => 0xAE, "mute" => 0xAD, _ => 0 };
-                    if (vk == 0) { await Send(socket, new { type = "error", message = "Unsupported media action" }); continue; }
-                    Native.Media(vk); await Send(socket, new { type = "ok" });
-                } else {
-                    await Send(socket, new { type = "error", message = "Unknown command" });
-                }
-            } catch (Exception ex) { await Send(socket, new { type = "error", message = ex.Message }); }
+        var menu = new ContextMenuStrip();
+        _statusItem = new ToolStripMenuItem("Status: Starting…") { Enabled = false };
+        var showPin = new ToolStripMenuItem("Show pairing PIN", null, (_, _) => ShowPin());
+        var copyPin = new ToolStripMenuItem("Copy pairing PIN", null, (_, _) => { Clipboard.SetText(_pin); _tray!.ShowBalloonTip(1800, "KeyPanel", "Pairing PIN copied.", ToolTipIcon.Info); });
+        var openFirewall = new ToolStripMenuItem("Connection help", null, (_, _) => MessageBox.Show(
+            "1. Connect your phone and PC to the same private Wi-Fi network.\\n2. Enter the PC IPv4 address and the pairing PIN in KeyPanel.\\n3. Allow KeyPanel through Windows Firewall on Private networks only.\\n\\nReceiver port: " + Port,
+            "KeyPanel connection help", MessageBoxButtons.OK, MessageBoxIcon.Information));
+        var exit = new ToolStripMenuItem("Exit KeyPanel Companion", null, (_, _) => ExitApp());
+        menu.Items.AddRange(new ToolStripItem[] { _statusItem, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), exit });
+
+        _tray = new NotifyIcon
+        {
+            Icon = SystemIcons.Application,
+            Text = "KeyPanel Companion — starting",
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        _tray.DoubleClick += (_, _) => ShowPin();
+        Application.ApplicationExit += (_, _) => StopReceiver();
+        StartReceiver();
+        Application.Run();
+    }
+
+    private static void ShowPin() => MessageBox.Show(
+        "Pair your Android KeyPanel app using this six-digit PIN:\\n\\n" + _pin + "\\n\\nKeep this PIN private. Use KeyPanel only on your trusted local network.",
+        "KeyPanel pairing PIN", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+    private static void SetStatus(string message)
+    {
+        if (_tray is null) return;
+        _tray.Text = message.Length > 63 ? message[..63] : message;
+        if (_statusItem is not null) _statusItem.Text = message;
+    }
+
+    private static void StartReceiver()
+    {
+        _listener = new HttpListener();
+        _listener.Prefixes.Add($"http://+:{Port}/keypanel/");
+        try
+        {
+            _listener.Start();
+            SetStatus($"KeyPanel Companion — listening on port {Port}");
+            _tray!.ShowBalloonTip(2500, "KeyPanel Companion", "Running in the system tray. Right-click for pairing options.", ToolTipIcon.Info);
+            _ = AcceptLoop();
+        }
+        catch (HttpListenerException ex)
+        {
+            SetStatus("KeyPanel Companion — receiver failed to start");
+            MessageBox.Show(
+                "The network receiver could not start.\\n\\n" + ex.Message + "\\n\\nCheck whether port 8765 is already in use and whether Windows permits this listener. The tray app will remain open, but Android cannot connect until this is fixed.",
+                "KeyPanel receiver error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
-}
-static Task Send(WebSocket socket, object value) {
-    var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
-    return socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+
+    private static async Task AcceptLoop()
+    {
+        while (_listener?.IsListening == true && !_shutdown.IsCancellationRequested)
+        {
+            try
+            {
+                var context = await _listener.GetContextAsync();
+                if (!context.Request.IsWebSocketRequest) { context.Response.StatusCode = 400; context.Response.Close(); continue; }
+                _ = Handle(context, _pin);
+            }
+            catch (HttpListenerException) { break; }
+            catch (ObjectDisposedException) { break; }
+        }
+    }
+
+    private static async Task Handle(HttpListenerContext context, string pin)
+    {
+        WebSocket socket;
+        try { socket = (await context.AcceptWebSocketAsync(null)).WebSocket; }
+        catch { context.Response.Abort(); return; }
+        using (socket)
+        {
+            var buffer = new byte[8192];
+            var authenticated = false;
+            while (socket.State == WebSocketState.Open)
+            {
+                using var ms = new MemoryStream();
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                    if (result.MessageType == WebSocketMessageType.Close) return;
+                    ms.Write(buffer, 0, result.Count);
+                    if (ms.Length > 65536) { await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "Message too large", CancellationToken.None); return; }
+                } while (!result.EndOfMessage);
+                try
+                {
+                    using var doc = JsonDocument.Parse(ms.ToArray());
+                    var root = doc.RootElement;
+                    var type = root.TryGetProperty("type", out var t) ? t.GetString() : "";
+                    if (!authenticated)
+                    {
+                        authenticated = type == "auth" && root.TryGetProperty("pin", out var p) && p.GetString() == pin;
+                        await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN" });
+                        if (!authenticated) return;
+                        SetStatus("KeyPanel Companion — connected to phone");
+                        continue;
+                    }
+                    if (type == "monitor.get")
+                    {
+                        var memory = Native.Memory();
+                        await Send(socket, new { type = "monitor", cpu = Native.Cpu(), ramUsedMb = memory.used, ramTotalMb = memory.total, gpu = (double?)null, gpuAvailable = false, host = Environment.MachineName });
+                    }
+                    else if (type == "key.tap")
+                    {
+                        var key = root.GetProperty("key").GetString() ?? "";
+                        if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Unsupported key" }); continue; }
+                        await Send(socket, new { type = "ok" });
+                    }
+                    else if (type == "mouse.move") { Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32()); await Send(socket, new { type = "ok" }); }
+                    else if (type == "mouse.click") { Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left"); await Send(socket, new { type = "ok" }); }
+                    else if (type == "mouse.scroll") { Native.Scroll(root.GetProperty("delta").GetInt32()); await Send(socket, new { type = "ok" }); }
+                    else if (type == "media")
+                    {
+                        var action = root.GetProperty("action").GetString() ?? "";
+                        var vk = action switch { "playPause" => 0xB3, "next" => 0xB0, "previous" => 0xB1, "volumeUp" => 0xAF, "volumeDown" => 0xAE, "mute" => 0xAD, _ => 0 };
+                        if (vk == 0) { await Send(socket, new { type = "error", message = "Unsupported media action" }); continue; }
+                        Native.Media(vk); await Send(socket, new { type = "ok" });
+                    }
+                    else await Send(socket, new { type = "error", message = "Unknown command" });
+                }
+                catch (Exception ex) { await Send(socket, new { type = "error", message = ex.Message }); }
+            }
+            SetStatus("KeyPanel Companion — listening for phone");
+        }
+    }
+
+    private static Task Send(WebSocket socket, object value)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        return socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+    }
+
+    private static void ExitApp()
+    {
+        StopReceiver();
+        Application.Exit();
+    }
+
+    private static void StopReceiver()
+    {
+        _shutdown.Cancel();
+        try { _listener?.Stop(); _listener?.Close(); } catch { }
+        if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
+    }
 }
 
 static class Native {
