@@ -27,7 +27,3 @@ GitHub Actions publishes the portable executable as the `keypanel-windows-compan
 dotnet publish .\KeyPanel.Companion\KeyPanel.Companion.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-
-## Expanded companion controls
-
-The Windows companion includes a tray dashboard with PC name, receiver status, CPU/RAM snapshot and battery availability; quick actions to lock Windows, open Task Manager and File Explorer; and an optional per-user launch-at-sign-in setting. The WebSocket receiver also supports `pc.lock`, `pc.taskManager`, `pc.explorer`, `app.launch` (restricted allowlist: Notepad, Calculator, Paint, Settings and browser), and `window.action` (`minimize`, `maximize`, `restore`, `close`). These commands are available to protocol clients; the Android interface still needs matching controls before they appear in the phone app. GPU telemetry remains hardware/driver dependent. Use only on a trusted private network; the current WebSocket transport is not encrypted.
