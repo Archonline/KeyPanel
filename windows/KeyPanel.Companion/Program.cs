@@ -56,7 +56,7 @@ internal static class Program
 
     private static void SetStatus(string message)
     {
-        if (_tray is null || _tray.IsDisposed) return;
+        if (_tray is null) return;
         if (_tray.ContextMenuStrip is { InvokeRequired: true } menu)
         {
             try { menu.BeginInvoke((Action)(() => SetStatus(message))); } catch (InvalidOperationException) { }
