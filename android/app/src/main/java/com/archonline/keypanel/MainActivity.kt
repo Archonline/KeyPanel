@@ -8,6 +8,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -32,7 +40,7 @@ class MainActivity : ComponentActivity() {
         setContent { MaterialTheme(colorScheme = darkColorScheme()) { KeyPanelApp() } }
     }
 }
-private enum class Panel(val label: String) { DECK("Deck"), NUMPAD("Numpad"), CALC("Calculator"), MOUSE("Mouse"), MEDIA("Media"), MONITOR("Monitor") }
+private enum class Panel(val label: String) { DECK("Home"), NUMPAD("Numpad"), CALC("Calc"), MOUSE("Mouse"), MEDIA("Media"), MONITOR("Monitor"), STANDBY("Standby"), SETTINGS("Settings") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +56,8 @@ private fun KeyPanelApp() {
     var stored by remember { mutableStateOf<Double?>(null) }
     var op by remember { mutableStateOf<String?>(null) }
     var fresh by remember { mutableStateOf(false) }
+    var standbyActive by remember { mutableStateOf(false) }
+    var lightTheme by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { image = it }
     Scaffold(
         topBar = { TopAppBar(title = { Text("KEYPANEL 2.0") }) },
@@ -80,7 +90,7 @@ private fun KeyPanelApp() {
             when (page) {
                 Panel.DECK -> {
                     Text("ACTION DECK", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/gif")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Text(" Import JPG / PNG / GIF") }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.fillMaxWidth().padding(14.dp)) { Text("STANDBY DISPLAY", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); Text("Use an animated GIF or a photo while your control deck is idle.", style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = Alignment.CenterVertically) { Button(onClick = { page = Panel.STANDBY }) { Icon(Icons.Default.Bedtime, null); Text(" Open Standby") }; Spacer(Modifier.width(8.dp)); Text(if (image == null) "No image selected" else "Image ready", style = MaterialTheme.typography.labelSmall) } } }
                     if (image != null) AsyncImage(model = image, contentDescription = "Selected image", modifier = Modifier.fillMaxWidth().height(190.dp))
                     else Surface(Modifier.fillMaxWidth().height(190.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(contentAlignment = Alignment.Center) { Text("Choose an image for your deck") } }
                     val actions = listOf("Lock PC", "Task Manager", "File Explorer", "Notepad", "Calculator", "Paint", "Settings")
@@ -140,7 +150,7 @@ private fun KeyPanelApp() {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.VolumeDown, null); Slider(volume, { next -> val previous = volume; volume = next; if (connected && kotlin.math.abs(next - previous) >= 0.015f) connection.send(JSONObject().put("type","media").put("action",if (next > previous) "volumeUp" else "volumeDown")) else if (!connected) status = "Not connected to Windows" }, Modifier.weight(1f)); Icon(Icons.Default.VolumeUp, null) }
                     OutlinedButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","mute")) else status = "Not connected to Windows" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.VolumeOff, null); Text(" Mute") }
                 }
-                Panel.MONITOR -> {
+                Panel.STANDBY -> {\n                    Text("STANDBY DISPLAY", style = MaterialTheme.typography.headlineSmall)\n                    Text("Choose a JPEG/JPG photo or an animated GIF to display when KeyPanel is idle.", color = MaterialTheme.colorScheme.onSurfaceVariant)\n                    Button(onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/gif")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Text(if (image == null) " Choose standby image" else " Replace standby image") }\n                    Card(Modifier.fillMaxWidth().weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF111426))) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (image != null) AsyncImage(model = image, contentDescription = "Standby image preview", modifier = Modifier.fillMaxSize()) else Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Wallpaper, null, tint = Color(0xFF8B7CFF), modifier = Modifier.size(52.dp)); Text("Your standby preview", color = Color.White); Text("GIF animations play here", color = Color.LightGray, style = MaterialTheme.typography.bodySmall) } } }\n                    Button(onClick = { if (image == null) picker.launch(arrayOf("image/jpeg", "image/png", "image/gif")) else standbyActive = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Fullscreen, null); Text(" Enter Full-screen Standby") }\n                    Text("Tap anywhere on the full-screen display to return to KeyPanel.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n                }\n                Panel.SETTINGS -> {\n                    Text("SETTINGS", style = MaterialTheme.typography.headlineSmall)\n                    Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text("Light appearance"); Text("Switch between the blue-purple dark theme and light theme.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(checked = lightTheme, onCheckedChange = { lightTheme = it }) } }\n                    Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Windows companion"); Text("Connect using the PC IPv4 address and the pairing PIN shown by KeyPanel Companion. Port 8765.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }\n                }\n                Panel.MONITOR -> {
                     Text("WINDOWS SYSTEM MONITOR", style = MaterialTheme.typography.titleMedium)
                     Text("Live readings appear after the Windows companion is connected.")
                     listOf("CPU usage", "GPU usage", "Memory (RAM)", "Network", "Power / Battery").forEach { metric -> Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(metric); Text("Waiting for PC", color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
