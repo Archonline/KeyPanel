@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 using System.Drawing;
+using System.Diagnostics;
 
 internal static class Program
 {
@@ -28,8 +29,13 @@ internal static class Program
         var openFirewall = new ToolStripMenuItem("Connection help", null, (_, _) => MessageBox.Show(
             "1. Connect your phone and PC to the same private Wi-Fi network.\\n2. Enter the PC IPv4 address and the pairing PIN in KeyPanel.\\n3. Allow KeyPanel through Windows Firewall on Private networks only.\\n\\nReceiver port: " + Port,
             "KeyPanel connection help", MessageBoxButtons.OK, MessageBoxIcon.Information));
+        var lockPc = new ToolStripMenuItem("Lock Windows", null, (_, _) => Native.Lock());
+        var taskManager = new ToolStripMenuItem("Open Task Manager", null, (_, _) => Native.Launch("taskmgr.exe"));
+        var explorer = new ToolStripMenuItem("Open File Explorer", null, (_, _) => Native.Launch("explorer.exe"));
+        var notepad = new ToolStripMenuItem("Open Notepad", null, (_, _) => Native.Launch("notepad.exe"));
+        var calculator = new ToolStripMenuItem("Open Calculator", null, (_, _) => Native.Launch("calc.exe"));
         var exit = new ToolStripMenuItem("Exit KeyPanel Companion", null, (_, _) => ExitApp());
-        menu.Items.AddRange(new ToolStripItem[] { _statusItem, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), exit });
+        menu.Items.AddRange(new ToolStripItem[] { _statusItem, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
 
         _tray = new NotifyIcon
         {
@@ -50,7 +56,12 @@ internal static class Program
 
     private static void SetStatus(string message)
     {
-        if (_tray is null) return;
+        if (_tray is null || _tray.IsDisposed) return;
+        if (_tray.ContextMenuStrip is { InvokeRequired: true } menu)
+        {
+            try { menu.BeginInvoke((Action)(() => SetStatus(message))); } catch (InvalidOperationException) { }
+            return;
+        }
         _tray.Text = message.Length > 63 ? message[..63] : message;
         if (_statusItem is not null) _statusItem.Text = message;
     }
@@ -123,7 +134,17 @@ internal static class Program
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
-                    if (type == "monitor.get")
+                    if (type == "pc.lock") { Native.Lock(); await Send(socket, new { type = "ok" }); }
+                    else if (type == "pc.taskManager") { Native.Launch("taskmgr.exe"); await Send(socket, new { type = "ok" }); }
+                    else if (type == "pc.explorer") { Native.Launch("explorer.exe"); await Send(socket, new { type = "ok" }); }
+                    else if (type == "app.launch")
+                    {
+                        var app = root.GetProperty("app").GetString() ?? "";
+                        var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "settings" => "ms-settings:", _ => "" };
+                        if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
+                        Native.Launch(executable); await Send(socket, new { type = "ok" });
+                    }
+                    else if (type == "monitor.get")
                     {
                         var memory = Native.Memory();
                         await Send(socket, new { type = "monitor", cpu = Native.Cpu(), ramUsedMb = memory.used, ramTotalMb = memory.total, gpu = (double?)null, gpuAvailable = false, host = Environment.MachineName });
@@ -173,6 +194,10 @@ internal static class Program
 }
 
 static class Native {
+    [DllImport("user32.dll", SetLastError=true)] static extern bool LockWorkStation();
+    public static void Lock() => LockWorkStation();
+    public static void Launch(string target) { var allowed = new[] { "taskmgr.exe", "explorer.exe", "notepad.exe", "calc.exe", "mspaint.exe", "ms-settings:" }; if (!allowed.Contains(target, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Launch target is not approved."); Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+
     [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public InputUnion U; }
     [StructLayout(LayoutKind.Explicit)] struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx,dy; public uint mouseData,dwFlags,time; public IntPtr extra; }
