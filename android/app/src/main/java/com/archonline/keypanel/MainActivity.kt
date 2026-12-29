@@ -125,7 +125,17 @@ private fun KeyPanelApp() {
                     OutlinedTextField(pcAddress, { pcAddress = it }, label = { Text("Windows PC IP address") }, placeholder = { Text("192.168.254.196") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(pairingPin, { pairingPin = it.filter(Char::isDigit).take(8) }, label = { Text("Pairing PIN") }, placeholder = { Text("Enter the PIN shown on Windows") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Button(onClick = { connection.connect(pcAddress, pairingPin) { message -> status = message; connected = message == "Connected to Windows" } }, enabled = pcAddress.isNotBlank() && pairingPin.length >= 6, shape = RoundedCornerShape(13.dp), modifier = Modifier.weight(1f).height(48.dp)) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp)); Text("Connect") }
+                        Button(onClick = {
+                            status = "Connecting to Windows…"
+                            connected = false
+                            connection.connect(pcAddress, pairingPin) { message ->
+                                // Command acknowledgements (for example {"type":"ok"}) are not disconnects.
+                                // Derive the UI state from the authenticated socket state instead of
+                                // comparing every incoming message with one exact status string.
+                                connected = connection.connected
+                                status = if (connection.connected) "Connected to Windows" else message
+                            }
+                        }, enabled = pcAddress.isNotBlank() && pairingPin.length >= 6, shape = RoundedCornerShape(13.dp), modifier = Modifier.weight(1f).height(48.dp)) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp)); Text("Connect") }
                         OutlinedButton(onClick = { connection.disconnect(); connected = false; status = "Disconnected" }, shape = RoundedCornerShape(13.dp), modifier = Modifier.height(48.dp)) { Text("Disconnect") }
                     }
                 }
