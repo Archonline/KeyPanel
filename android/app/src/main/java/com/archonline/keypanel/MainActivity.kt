@@ -37,7 +37,16 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { KeyPanelApp() } }
+        setContent { KeyPanelApp() }
+    }
+    if (standbyActive && image != null) {
+        Dialog(onDismissRequest = { standbyActive = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(Color.Black).clickable { standbyActive = false }, contentAlignment = Alignment.Center) {
+                AsyncImage(model = image, contentDescription = "Full-screen standby display", modifier = Modifier.fillMaxSize())
+                Text("Tap to exit", Modifier.align(Alignment.BottomCenter).padding(24.dp), color = Color.White.copy(alpha = 0.7f))
+            }
+        }
+    }
     }
 }
 private enum class Panel(val label: String) { DECK("Home"), NUMPAD("Numpad"), CALC("Calc"), MOUSE("Mouse"), MEDIA("Media"), MONITOR("Monitor"), STANDBY("Standby"), SETTINGS("Settings") }
@@ -59,11 +68,13 @@ private fun KeyPanelApp() {
     var standbyActive by remember { mutableStateOf(false) }
     var lightTheme by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { image = it }
+    MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = Color(0xFF5B50C8)) else darkColorScheme(primary = Color(0xFF8B7CFF), secondary = Color(0xFF40C9E8), background = Color(0xFF0B0D18), surface = Color(0xFF15182A), surfaceVariant = Color(0xFF22263D))) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text("KEYPANEL 2.0") }) },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { TopAppBar(title = { Column { Text("KEYPANEL", style = MaterialTheme.typography.titleLarge); Text("PC CONTROL CENTER", style = MaterialTheme.typography.labelSmall) } }) },
         bottomBar = {
             NavigationBar {
-                Panel.values().forEach { p ->
+                listOf(Panel.DECK, Panel.NUMPAD, Panel.MOUSE, Panel.MEDIA, Panel.MONITOR, Panel.STANDBY, Panel.SETTINGS).forEach { p ->
                     val icon = when (p) {
                         Panel.DECK -> Icons.Default.Dashboard
                         Panel.NUMPAD -> Icons.Default.Dialpad
@@ -71,6 +82,9 @@ private fun KeyPanelApp() {
                         Panel.MOUSE -> Icons.Default.Mouse
                         Panel.MEDIA -> Icons.Default.PlayCircle
                         Panel.MONITOR -> Icons.Default.MonitorHeart
+                        Panel.STANDBY -> Icons.Default.Bedtime
+                        Panel.SETTINGS -> Icons.Default.Settings
+                        else -> Icons.Default.Dashboard
                     }
                     NavigationBarItem(selected = page == p, onClick = { page = p }, icon = { Icon(icon, p.label) }, label = { Text(p.label, fontSize = 9.sp) })
                 }
@@ -89,7 +103,8 @@ private fun KeyPanelApp() {
             } }
             when (page) {
                 Panel.DECK -> {
-                    Text("ACTION DECK", style = MaterialTheme.typography.titleMedium)
+                    Text("Your PC, at your fingertips", style = MaterialTheme.typography.headlineSmall)
+                    Text("Quick controls and connection status", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.fillMaxWidth().padding(14.dp)) { Text("STANDBY DISPLAY", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); Text("Use an animated GIF or a photo while your control deck is idle.", style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = Alignment.CenterVertically) { Button(onClick = { page = Panel.STANDBY }) { Icon(Icons.Default.Bedtime, null); Text(" Open Standby") }; Spacer(Modifier.width(8.dp)); Text(if (image == null) "No image selected" else "Image ready", style = MaterialTheme.typography.labelSmall) } } }
                     if (image != null) AsyncImage(model = image, contentDescription = "Selected image", modifier = Modifier.fillMaxWidth().height(190.dp))
                     else Surface(Modifier.fillMaxWidth().height(190.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(contentAlignment = Alignment.Center) { Text("Choose an image for your deck") } }
