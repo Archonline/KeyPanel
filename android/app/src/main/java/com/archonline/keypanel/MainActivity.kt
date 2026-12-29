@@ -39,15 +39,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { KeyPanelApp() }
     }
-    if (standbyActive && image != null) {
-        Dialog(onDismissRequest = { standbyActive = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black).clickable { standbyActive = false }, contentAlignment = Alignment.Center) {
-                AsyncImage(model = image, contentDescription = "Full-screen standby display", modifier = Modifier.fillMaxSize())
-                Text("Tap to exit", Modifier.align(Alignment.BottomCenter).padding(24.dp), color = Color.White.copy(alpha = 0.7f))
-            }
-        }
-    }
-    }
 }
 private enum class Panel(val label: String) { DECK("Home"), NUMPAD("Numpad"), CALC("Calc"), MOUSE("Mouse"), MEDIA("Media"), MONITOR("Monitor"), STANDBY("Standby"), SETTINGS("Settings") }
 
@@ -173,5 +164,14 @@ private fun KeyPanelApp() {
                 }
             }
         }
+    }
+    if (standbyActive && image != null) {
+        Dialog(onDismissRequest = { standbyActive = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(Color.Black).clickable { standbyActive = false }, contentAlignment = Alignment.Center) {
+                AsyncImage(model = image, contentDescription = "Full-screen standby display", modifier = Modifier.fillMaxSize())
+                Text("Tap to exit", Modifier.align(Alignment.BottomCenter).padding(24.dp), color = Color.White.copy(alpha = 0.7f))
+            }
+        }
+    }
     }
 }
