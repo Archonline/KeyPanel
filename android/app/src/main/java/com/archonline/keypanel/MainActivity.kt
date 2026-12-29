@@ -68,9 +68,29 @@ private fun KeyPanelApp() {
     MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = Color(0xFF5B50C8)) else darkColorScheme(primary = Color(0xFF8B7CFF), secondary = Color(0xFF40C9E8), background = Color(0xFF0B0D18), surface = Color(0xFF15182A), surfaceVariant = Color(0xFF22263D))) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Column { Text("KEYPANEL", style = MaterialTheme.typography.titleLarge); Text("PC CONTROL CENTER", style = MaterialTheme.typography.labelSmall) } }) },
+        topBar = {
+            Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.DashboardCustomize, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp)) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("KeyPanel", style = MaterialTheme.typography.titleLarge)
+                        Text("YOUR DESKTOP, REMOTELY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.2.sp)
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = if (connected) Color(0xFF153D35) else MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).background(if (connected) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(50)))
+                            Spacer(Modifier.width(7.dp))
+                            Text(if (connected) "ONLINE" else "OFFLINE", style = MaterialTheme.typography.labelSmall, color = if (connected) Color(0xFF86EFAC) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(windowInsets = NavigationBarDefaults.windowInsets) {
                 listOf(Panel.DECK, Panel.NUMPAD, Panel.CALC, Panel.MOUSE, Panel.MEDIA, Panel.MONITOR, Panel.STANDBY, Panel.SETTINGS).forEach { p ->
                     val icon = when (p) {
                         Panel.DECK -> Icons.Default.Dashboard
@@ -88,21 +108,45 @@ private fun KeyPanelApp() {
             }
         }
     ) { inset ->
-        Column(Modifier.fillMaxSize().padding(inset).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (connected) Icons.Default.Link else Icons.Default.LinkOff, null); Spacer(Modifier.width(8.dp)); Text(status, style = MaterialTheme.typography.bodySmall) }
-                OutlinedTextField(pcAddress, { pcAddress = it }, label = { Text("Windows PC IPv4 address") }, placeholder = { Text("192.168.1.10") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(pairingPin, { pairingPin = it }, label = { Text("6-digit pairing PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { connection.connect(pcAddress, pairingPin) { message -> status = message; connected = message == "Connected to Windows" } }, enabled = pcAddress.isNotBlank() && pairingPin.length >= 6, modifier = Modifier.weight(1f)) { Text("Connect") }
-                    OutlinedButton(onClick = { connection.disconnect(); connected = false; status = "Disconnected" }, modifier = Modifier.weight(1f)) { Text("Disconnect") }
+        Column(Modifier.fillMaxSize().padding(inset).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = if (connected) Color(0xFF174638) else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(38.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(if (connected) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (connected) Color(0xFF6EE7B7) else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (connected) "PC connected" else "Connect to your PC", style = MaterialTheme.typography.titleSmall)
+                            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedTextField(pcAddress, { pcAddress = it }, label = { Text("Windows PC IP address") }, placeholder = { Text("192.168.254.196") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(pairingPin, { pairingPin = it.filter(Char::isDigit).take(8) }, label = { Text("Pairing PIN") }, placeholder = { Text("Enter the PIN shown on Windows") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Button(onClick = { connection.connect(pcAddress, pairingPin) { message -> status = message; connected = message == "Connected to Windows" } }, enabled = pcAddress.isNotBlank() && pairingPin.length >= 6, shape = RoundedCornerShape(13.dp), modifier = Modifier.weight(1f).height(48.dp)) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp)); Text("Connect") }
+                        OutlinedButton(onClick = { connection.disconnect(); connected = false; status = "Disconnected" }, shape = RoundedCornerShape(13.dp), modifier = Modifier.height(48.dp)) { Text("Disconnect") }
+                    }
                 }
-            } }
+            }
             when (page) {
                 Panel.DECK -> {
-                    Text("Your PC, at your fingertips", style = MaterialTheme.typography.headlineSmall)
-                    Text("Quick controls and connection status", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.fillMaxWidth().padding(14.dp)) { Text("STANDBY DISPLAY", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); Text("Use an animated GIF or a photo while your control deck is idle.", style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = Alignment.CenterVertically) { Button(onClick = { page = Panel.STANDBY }) { Icon(Icons.Default.Bedtime, null); Text(" Open Standby") }; Spacer(Modifier.width(8.dp)); Text(if (image == null) "No image selected" else "Image ready", style = MaterialTheme.typography.labelSmall) } } }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Control your PC", style = MaterialTheme.typography.headlineMedium)
+                        Text("Everything you need, one tap away.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("MAKE IT YOURS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.1.sp)
+                                Text("Personalize your standby screen", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("Use your favorite photo or animated GIF.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
+                                TextButton(onClick = { page = Panel.STANDBY }, contentPadding = PaddingValues(0.dp)) { Text("Customize display  →") }
+                            }
+                            Icon(Icons.Default.Wallpaper, null, modifier = Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     if (image != null) AsyncImage(model = image, contentDescription = "Selected image", modifier = Modifier.fillMaxWidth().height(190.dp))
                     else Surface(Modifier.fillMaxWidth().height(190.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(contentAlignment = Alignment.Center) { Text("Choose an image for your deck") } }
                     val actions = listOf("Lock PC", "Task Manager", "File Explorer", "Notepad", "Calculator", "Paint", "Settings")
@@ -117,7 +161,7 @@ private fun KeyPanelApp() {
                             }
                             connection.send(command)
                         }
-                    }, modifier = Modifier.height(58.dp)) { Text(action) } } }
+                    }, modifier = Modifier.height(62.dp), shape = RoundedCornerShape(16.dp)) { Text(action, style = MaterialTheme.typography.labelLarge) } } }
                 }
                 Panel.NUMPAD -> {
                     Text("VIRTUAL NUMPAD", style = MaterialTheme.typography.titleMedium)
