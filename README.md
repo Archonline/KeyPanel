@@ -1,18 +1,14 @@
 # KeyPanel 2.0
 
-Local-first Android control-deck foundation.
+Android control deck with a portable Windows receiver.
 
-## Build
-Requires JDK 17, Android SDK 35, Gradle 8.9. Open the repository root in Android Studio and run the `android:app` configuration. Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+## Build artifacts
+GitHub Actions builds both the Android debug APK and the portable Windows companion on every push to main. Download `keypanel-debug-apk` and `keypanel-windows-companion` from the same successful workflow run.
 
-GitHub Actions builds the APK on pushes/PRs to `main`; download `keypanel-debug-apk` from the workflow Artifacts section.
+## Connect
+1. Start `KeyPanel.Companion.exe` on Windows. It prints a six-digit pairing PIN.
+2. Find the PC's IPv4 address with `ipconfig`.
+3. On Android, enter the IPv4 address and PIN in the connection panel and tap Connect.
+4. Allow the app through Windows Firewall on Private networks only. Keep the companion running.
 
-## Included Android foundations
-- JPG/PNG/GIF picker and preview
-- Virtual numpad screen
-- Local four-function calculator
-- Mouse touch-surface UI
-- Media-control UI
-- CPU/GPU/RAM/network monitoring dashboard placeholders
-
-Remote keyboard/mouse/media control and live Windows telemetry are NOT implemented yet. They require the paired Windows companion, secure transport, and protocol implementation. This commit is an initial buildable app foundation, not a completed remote-control product.
+The receiver currently supports authenticated LAN keyboard input, mouse movement/click/scroll, media keys, and basic CPU/RAM telemetry. GPU readings are unavailable in this first implementation. Use only on a trusted private network; do not expose port 8765 to the internet. See `windows/README.md` for build details.
