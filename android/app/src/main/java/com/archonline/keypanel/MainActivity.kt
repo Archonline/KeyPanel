@@ -83,8 +83,19 @@ private fun KeyPanelApp() {
                     Button(onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/gif")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Text(" Import JPG / PNG / GIF") }
                     if (image != null) AsyncImage(model = image, contentDescription = "Selected image", modifier = Modifier.fillMaxWidth().height(190.dp))
                     else Surface(Modifier.fillMaxWidth().height(190.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(contentAlignment = Alignment.Center) { Text("Choose an image for your deck") } }
-                    val actions = listOf("Desktop", "Browser", "Files", "Screenshot", "Volume +", "Mute")
-                    LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(actions) { FilledTonalButton(onClick = { status = "Shortcut selected: " + it + " (PC pairing pending)" }, modifier = Modifier.height(58.dp)) { Text(it) } } }
+                    val actions = listOf("Lock PC", "Task Manager", "File Explorer", "Notepad", "Calculator", "Paint", "Settings")
+                    LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(actions) { action -> FilledTonalButton(onClick = {
+                        if (!connected) status = "Not connected to Windows"
+                        else {
+                            val command = when (action) {
+                                "Lock PC" -> JSONObject().put("type", "pc.lock")
+                                "Task Manager" -> JSONObject().put("type", "pc.taskManager")
+                                "File Explorer" -> JSONObject().put("type", "pc.explorer")
+                                else -> JSONObject().put("type", "app.launch").put("app", action.lowercase())
+                            }
+                            connection.send(command)
+                        }
+                    }, modifier = Modifier.height(58.dp)) { Text(action) } } }
                 }
                 Panel.NUMPAD -> {
                     Text("VIRTUAL NUMPAD", style = MaterialTheme.typography.titleMedium)
@@ -126,7 +137,7 @@ private fun KeyPanelApp() {
                         IconButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","next")) else status = "Not connected to Windows" }) { Icon(Icons.Default.SkipNext, "Next") }
                     }
                     var volume by remember { mutableFloatStateOf(0.5f) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.VolumeDown, null); Slider(volume, { volume = it; if (connected) connection.send(JSONObject().put("type","media").put("action",if (it > volume) "volumeUp" else "volumeDown")) else status = "Not connected to Windows" }, Modifier.weight(1f)); Icon(Icons.Default.VolumeUp, null) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.VolumeDown, null); Slider(volume, { next -> val previous = volume; volume = next; if (connected && kotlin.math.abs(next - previous) >= 0.015f) connection.send(JSONObject().put("type","media").put("action",if (next > previous) "volumeUp" else "volumeDown")) else if (!connected) status = "Not connected to Windows" }, Modifier.weight(1f)); Icon(Icons.Default.VolumeUp, null) }
                     OutlinedButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","mute")) else status = "Not connected to Windows" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.VolumeOff, null); Text(" Mute") }
                 }
                 Panel.MONITOR -> {
