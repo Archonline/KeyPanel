@@ -147,8 +147,7 @@ private fun KeyPanelApp() {
                 Panel.MOUSE -> {
                     Text("MOUSE SIMULATION", style = MaterialTheme.typography.titleMedium)
                     Surface(Modifier.weight(1f).fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(18.dp)) {
-                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); if (connected) connection.send(JSONObject().put("type","mouse.move").put("dx",drag.x.toInt()).put("dy",drag.y.toInt())) else status = "Not connected to Windows" } }, contentAlignment = Alignment.Center) { Text("Touch and drag to move pointer
-Tap surface for left click") }
+                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); if (connected) connection.send(JSONObject().put("type","mouse.move").put("dx",drag.x.toInt()).put("dy",drag.y.toInt())) else status = "Not connected to Windows" } }, contentAlignment = Alignment.Center) { Text("Touch and drag to move pointer\nTap surface for left click") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Left click", "Right click", "Scroll").forEach { Button(onClick = { if (connected) { if (it == "Scroll") connection.send(JSONObject().put("type","mouse.scroll").put("delta",-120)) else connection.send(JSONObject().put("type","mouse.click").put("button",if (it == "Right click") "right" else "left")) } else status = "Not connected to Windows" }, modifier = Modifier.weight(1f)) { Text(it) } } }
                 }
