@@ -22,6 +22,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +37,10 @@ private enum class Panel(val label: String) { DECK("Deck"), NUMPAD("Numpad"), CA
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KeyPanelApp() {
+    val connection = remember { CompanionConnection() }
+    var pcAddress by remember { mutableStateOf("") }
+    var pairingPin by remember { mutableStateOf("") }
+    var connected by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(Panel.DECK) }
     var image by remember { mutableStateOf<Uri?>(null) }
     var status by remember { mutableStateOf("Windows companion not connected") }
@@ -61,7 +68,15 @@ private fun KeyPanelApp() {
         }
     ) { inset ->
         Column(Modifier.fillMaxSize().padding(inset).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card { Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.LinkOff, null); Spacer(Modifier.width(8.dp)); Text(status, style = MaterialTheme.typography.bodySmall) } }
+            Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (connected) Icons.Default.Link else Icons.Default.LinkOff, null); Spacer(Modifier.width(8.dp)); Text(status, style = MaterialTheme.typography.bodySmall) }
+                OutlinedTextField(pcAddress, { pcAddress = it }, label = { Text("Windows PC IPv4 address") }, placeholder = { Text("192.168.1.10") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(pairingPin, { pairingPin = it }, label = { Text("6-digit pairing PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { connection.connect(pcAddress, pairingPin) { message -> status = message; connected = message == "Connected to Windows" } }, enabled = pcAddress.isNotBlank() && pairingPin.length >= 6, modifier = Modifier.weight(1f)) { Text("Connect") }
+                    OutlinedButton(onClick = { connection.disconnect(); connected = false; status = "Disconnected" }, modifier = Modifier.weight(1f)) { Text("Disconnect") }
+                }
+            } }
             when (page) {
                 Panel.DECK -> {
                     Text("ACTION DECK", style = MaterialTheme.typography.titleMedium)
@@ -75,7 +90,7 @@ private fun KeyPanelApp() {
                     Text("VIRTUAL NUMPAD", style = MaterialTheme.typography.titleMedium)
                     Text("Numeric keypad layout. Sending keys to Windows requires the companion connection.")
                     val keys = listOf("Num Lock", "/", "*", "-", "7", "8", "9", "+", "4", "5", "6", "Enter", "1", "2", "3", "0", ".", "Backspace")
-                    LazyVerticalGrid(columns = GridCells.Fixed(3), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(keys) { key -> FilledTonalButton(onClick = { status = "Numpad: " + key + " (local preview)" }, modifier = Modifier.height(58.dp)) { Text(key) } } }
+                    LazyVerticalGrid(columns = GridCells.Fixed(3), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(keys) { key -> FilledTonalButton(onClick = { if (connected) connection.send(JSONObject().put("type","key.tap").put("key",key)) else status = "Not connected to Windows" }, modifier = Modifier.height(58.dp)) { Text(key) } } }
                 }
                 Panel.CALC -> {
                     Text("CALCULATOR", style = MaterialTheme.typography.titleMedium)
@@ -99,20 +114,20 @@ private fun KeyPanelApp() {
                 Panel.MOUSE -> {
                     Text("MOUSE SIMULATION", style = MaterialTheme.typography.titleMedium)
                     Surface(Modifier.weight(1f).fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(18.dp)) {
-                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); status = "Pointer gesture (" + drag.x.toInt() + ", " + drag.y.toInt() + ") — companion required" } }, contentAlignment = Alignment.Center) { Text("Touch and drag to move pointer\nTap surface for left click") }
+                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); if (connected) connection.send(JSONObject().put("type","mouse.move").put("dx",drag.x.toInt()).put("dy",drag.y.toInt())) else status = "Not connected to Windows" } }, contentAlignment = Alignment.Center) { Text("Touch and drag to move pointer\nTap surface for left click") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Left click", "Right click", "Scroll").forEach { Button(onClick = { status = it + " — companion required" }, modifier = Modifier.weight(1f)) { Text(it) } } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Left click", "Right click", "Scroll").forEach { Button(onClick = { if (connected) { if (it == "Scroll") connection.send(JSONObject().put("type","mouse.scroll").put("delta",-120)) else connection.send(JSONObject().put("type","mouse.click").put("button",if (it == "Right click") "right" else "left")) } else status = "Not connected to Windows" }, modifier = Modifier.weight(1f)) { Text(it) } } }
                 }
                 Panel.MEDIA -> {
                     Text("MEDIA CONTROLS", style = MaterialTheme.typography.titleMedium)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        IconButton(onClick = { status = "Previous track — companion required" }) { Icon(Icons.Default.SkipPrevious, "Previous") }
-                        FilledIconButton(onClick = { status = "Play/Pause — companion required" }) { Icon(Icons.Default.PlayArrow, "Play/Pause") }
-                        IconButton(onClick = { status = "Next track — companion required" }) { Icon(Icons.Default.SkipNext, "Next") }
+                        IconButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","previous")) else status = "Not connected to Windows" }) { Icon(Icons.Default.SkipPrevious, "Previous") }
+                        FilledIconButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","playPause")) else status = "Not connected to Windows" }) { Icon(Icons.Default.PlayArrow, "Play/Pause") }
+                        IconButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","next")) else status = "Not connected to Windows" }) { Icon(Icons.Default.SkipNext, "Next") }
                     }
                     var volume by remember { mutableFloatStateOf(0.5f) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.VolumeDown, null); Slider(volume, { volume = it; status = "Volume " + (it * 100).toInt() + "% — companion required" }, Modifier.weight(1f)); Icon(Icons.Default.VolumeUp, null) }
-                    OutlinedButton(onClick = { status = "Mute — companion required" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.VolumeOff, null); Text(" Mute") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.VolumeDown, null); Slider(volume, { volume = it; if (connected) connection.send(JSONObject().put("type","media").put("action",if (it > volume) "volumeUp" else "volumeDown")) else status = "Not connected to Windows" }, Modifier.weight(1f)); Icon(Icons.Default.VolumeUp, null) }
+                    OutlinedButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","mute")) else status = "Not connected to Windows" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.VolumeOff, null); Text(" Mute") }
                 }
                 Panel.MONITOR -> {
                     Text("WINDOWS SYSTEM MONITOR", style = MaterialTheme.typography.titleMedium)
