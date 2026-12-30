@@ -187,19 +187,47 @@ private fun KeyPanelApp() {
                     }
                     if (image != null) AsyncImage(model = image, contentDescription = "Selected image", modifier = Modifier.fillMaxWidth().height(190.dp))
                     else Surface(Modifier.fillMaxWidth().height(190.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(contentAlignment = Alignment.Center) { Text("Choose an image for your deck") } }
-                    val actions = listOf("Lock PC", "Task Manager", "File Explorer", "Notepad", "Calculator", "Paint", "Settings")
-                    LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(actions) { action -> FilledTonalButton(onClick = {
-                        if (!connected) status = "Not connected to Windows"
-                        else {
-                            val command = when (action) {
-                                "Lock PC" -> JSONObject().put("type", "pc.lock")
-                                "Task Manager" -> JSONObject().put("type", "pc.taskManager")
-                                "File Explorer" -> JSONObject().put("type", "pc.explorer")
-                                else -> JSONObject().put("type", "app.launch").put("app", action.lowercase())
+                    Text("MACRO DECK", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.5.sp)
+                    val actions = listOf(
+                        Triple("Lock PC", "Secure desktop", Icons.Default.Lock),
+                        Triple("Task Manager", "Processes & performance", Icons.Default.MonitorHeart),
+                        Triple("File Explorer", "Browse files", Icons.Default.FolderOpen),
+                        Triple("Notepad", "Quick notes", Icons.Default.EditNote),
+                        Triple("Calculator", "Open calculator", Icons.Default.Calculate),
+                        Triple("Paint", "Open drawing app", Icons.Default.Palette)
+                    )
+                    LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                        items(actions) { item ->
+                            Card(
+                                onClick = {
+                                    if (!connected) status = "Not connected to Windows"
+                                    else {
+                                        val command = when (item.first) {
+                                            "Lock PC" -> JSONObject().put("type", "pc.lock")
+                                            "Task Manager" -> JSONObject().put("type", "pc.taskManager")
+                                            "File Explorer" -> JSONObject().put("type", "pc.explorer")
+                                            else -> JSONObject().put("type", "app.launch").put("app", item.first.lowercase())
+                                        }
+                                        connection.send(command)
+                                    }
+                                },
+                                modifier = Modifier.height(112.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp, pressedElevation = 1.dp)
+                            ) {
+                                Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(40.dp)) {
+                                        Box(contentAlignment = Alignment.Center) { Icon(item.third, null, tint = MaterialTheme.colorScheme.primary) }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.first, style = MaterialTheme.typography.titleSmall)
+                                        Text(item.second, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
-                            connection.send(command)
                         }
-                    }, modifier = Modifier.height(62.dp), shape = RoundedCornerShape(16.dp)) { Text(action, style = MaterialTheme.typography.labelLarge) } } }
+                    }
                 }
                 Panel.NUMPAD -> {
                     Text("VIRTUAL NUMPAD", style = MaterialTheme.typography.titleMedium)
@@ -234,7 +262,14 @@ private fun KeyPanelApp() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Left click", "Right click", "Scroll").forEach { Button(onClick = { if (connected) { if (it == "Scroll") connection.send(JSONObject().put("type","mouse.scroll").put("delta",-120)) else connection.send(JSONObject().put("type","mouse.click").put("button",if (it == "Right click") "right" else "left")) } else status = "Not connected to Windows" }, modifier = Modifier.weight(1f)) { Text(it) } } }
                 }
                 Panel.MEDIA -> {
-                    Text("MEDIA CONTROLS", style = MaterialTheme.typography.titleMedium)
+                    Text("MEDIA CENTER", style = MaterialTheme.typography.headlineMedium)
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(48.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.GraphicEq, null, tint = MaterialTheme.colorScheme.primary) } }
+                        Spacer(Modifier.width(12.dp))
+                        Column { Text("Playback controls", style = MaterialTheme.typography.titleMedium); Text("Control audio on your PC", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         IconButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","previous")) else status = "Not connected to Windows" }) { Icon(Icons.Default.SkipPrevious, "Previous") }
                         FilledIconButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","playPause")) else status = "Not connected to Windows" }) { Icon(Icons.Default.PlayArrow, "Play/Pause") }
@@ -243,6 +278,8 @@ private fun KeyPanelApp() {
                     var volume by remember { mutableFloatStateOf(0.5f) }
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.VolumeDown, null); Slider(volume, { next -> val previous = volume; volume = next; if (connected && kotlin.math.abs(next - previous) >= 0.015f) connection.send(JSONObject().put("type","media").put("action",if (next > previous) "volumeUp" else "volumeDown")) else if (!connected) status = "Not connected to Windows" }, Modifier.weight(1f)); Icon(Icons.Default.VolumeUp, null) }
                     OutlinedButton(onClick = { if (connected) connection.send(JSONObject().put("type","media").put("action","mute")) else status = "Not connected to Windows" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.VolumeOff, null); Text(" Mute") }
+                    }
+                    }
                 }
                 Panel.STANDBY -> {
                     Text("STANDBY DISPLAY", style = MaterialTheme.typography.headlineSmall)
