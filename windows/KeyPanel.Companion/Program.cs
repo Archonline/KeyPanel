@@ -35,7 +35,7 @@ internal static class Program
         var notepad = new ToolStripMenuItem("Open Notepad", null, (_, _) => Native.Launch("notepad.exe"));
         var calculator = new ToolStripMenuItem("Open Calculator", null, (_, _) => Native.Launch("calc.exe"));
         var exit = new ToolStripMenuItem("Exit KeyPanel Companion", null, (_, _) => ExitApp());
-        menu.Items.AddRange(new ToolStripItem[] { _statusItem, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
+        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
 
         _tray = new NotifyIcon
         {
@@ -48,6 +48,42 @@ internal static class Program
         Application.ApplicationExit += (_, _) => StopReceiver();
         StartReceiver();
         Application.Run();
+    }
+
+
+    private static Form? _dashboard;
+    private static Label? _dashboardStatus;
+    private static Label? _dashboardPin;
+    private static void ShowDashboard()
+    {
+        if (_dashboard is not null && !_dashboard.IsDisposed) { _dashboard.Show(); _dashboard.WindowState = FormWindowState.Normal; _dashboard.Activate(); return; }
+        var bg = Color.FromArgb(13, 16, 29);
+        var panel = Color.FromArgb(24, 29, 48);
+        var accent = Color.FromArgb(139, 124, 255);
+        var form = new Form { Text = "KeyPanel Companion", Size = new Size(760, 560), MinimumSize = new Size(680, 500), StartPosition = FormStartPosition.CenterScreen, BackColor = bg, ForeColor = Color.FromArgb(235, 238, 250), Font = new Font("Segoe UI", 10), FormBorderStyle = FormBorderStyle.FixedSingle, MaximizeBox = false };
+        _dashboard = form;
+        var title = new Label { Text = "KEYPANEL  /  WINDOWS COMPANION", ForeColor = Color.FromArgb(160, 169, 197), Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(28, 24), AutoSize = true };
+        var heading = new Label { Text = "Your desktop, connected.", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 25), Location = new Point(26, 52), AutoSize = true };
+        var subtitle = new Label { Text = "A tactile control surface for your phone and PC.", ForeColor = Color.FromArgb(160, 169, 197), Location = new Point(30, 102), AutoSize = true };
+        var statusCard = new Panel { BackColor = panel, Location = new Point(28, 150), Size = new Size(690, 110) };
+        _dashboardStatus = new Label { Text = "●  " + (_listener?.IsListening == true ? "LISTENING · PORT 8765" : "RECEIVER NOT RUNNING"), ForeColor = _listener?.IsListening == true ? Color.FromArgb(91, 224, 171) : Color.Salmon, Font = new Font("Segoe UI Semibold", 13), Location = new Point(20, 18), AutoSize = true };
+        var statusHint = new Label { Text = "Keep this companion running in the system tray to accept Android commands.", ForeColor = Color.FromArgb(170, 179, 204), Location = new Point(22, 55), AutoSize = true };
+        statusCard.Controls.Add(_dashboardStatus); statusCard.Controls.Add(statusHint);
+        var pinCard = new Panel { BackColor = panel, Location = new Point(28, 278), Size = new Size(330, 125) };
+        var pinTitle = new Label { Text = "PAIRING PIN", ForeColor = Color.FromArgb(160,169,197), Font = new Font("Segoe UI",9,FontStyle.Bold), Location = new Point(18,15), AutoSize = true };
+        _dashboardPin = new Label { Text = _pin, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 29), Location = new Point(18, 42), AutoSize = true };
+        var copy = new Button { Text = "Copy PIN", Location = new Point(205, 67), Size = new Size(105, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(53, 48, 92), ForeColor = Color.White };
+        copy.FlatAppearance.BorderColor = accent; copy.Click += (_, _) => { Clipboard.SetText(_pin); copy.Text = "Copied ✓"; };
+        pinCard.Controls.Add(pinTitle); pinCard.Controls.Add(_dashboardPin); pinCard.Controls.Add(copy);
+        var tools = new Panel { BackColor = panel, Location = new Point(378, 278), Size = new Size(340, 125) };
+        var toolsTitle = new Label { Text = "QUICK ACTIONS", ForeColor = Color.FromArgb(160,169,197), Font = new Font("Segoe UI",9,FontStyle.Bold), Location = new Point(18,15), AutoSize = true };
+        tools.Controls.Add(toolsTitle);
+        void ActionButton(string text, int x, Action action) { var b = new Button { Text = text, Location = new Point(x, 52), Size = new Size(94, 48), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(42, 48, 72), ForeColor = Color.White }; b.FlatAppearance.BorderColor = Color.FromArgb(68, 76, 108); b.Click += (_, _) => action(); tools.Controls.Add(b); }
+        ActionButton("Explorer", 15, () => Native.Launch("explorer.exe")); ActionButton("Task Mgr", 119, () => Native.Launch("taskmgr.exe")); ActionButton("Lock PC", 223, () => Native.Lock());
+        var footer = new Label { Text = "KEYPANEL  •  LOCAL NETWORK ONLY  •  TCP 8765", ForeColor = Color.FromArgb(112, 122, 151), Font = new Font("Segoe UI", 8), Location = new Point(30, 445), AutoSize = true };
+        form.Controls.AddRange(new Control[] { title, heading, subtitle, statusCard, pinCard, tools, footer });
+        form.FormClosed += (_, _) => { _dashboard = null; _dashboardStatus = null; _dashboardPin = null; };
+        form.Show();
     }
 
     private static void ShowPin() => MessageBox.Show(
