@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090d18"><meta name="description" content="KeyPanel — a tactile control deck for your Windows PC.">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+  <title>KeyPanel — Control Deck</title>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#"><span class="brand-mark">K</span><span>KEYPANEL<small>CONTROL DECK</small></span></a>
+    <div class="side-label">WORKSPACE</div>
+    <nav class="side-nav">
+      <button class="nav-item active" data-view="deck"><span>▦</span> Macro Deck</button>
+      <button class="nav-item" data-view="media"><span>♫</span> Media Center</button>
+      <button class="nav-item" data-view="numpad"><span>⌗</span> Numpad</button>
+      <button class="nav-item" data-view="mouse"><span>⌖</span> Mouse Control</button>
+      <button class="nav-item" data-view="system"><span>◌</span> System Monitor</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="pc-chip"><span class="pc-dot" id="side-dot"></span><div><b id="side-host">No PC connected</b><small id="side-state">Pair a Windows device</small></div><span class="chevron">›</span></div><button class="settings-link" id="open-settings">⚙　Connection settings</button></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="mobile-brand"><span class="brand-mark">K</span><b>KEYPANEL</b></div><div class="crumb"><span>WORKSPACE</span><b id="page-name">Macro Deck</b></div><div class="top-actions"><span class="connection-pill" id="connection-pill"><i></i><span id="connection-text">Disconnected</span></span><button class="icon-button" id="settings-top" aria-label="Connection settings">⚙</button></div></header>
+    <section class="content">
+      <div class="welcome-row"><div><div class="eyebrow">YOUR CONTROL SPACE</div><h1 id="page-title">Macro Deck<span class="title-period">.</span></h1><p id="page-subtitle">Your most-used actions, one touch away.</p></div><button class="edit-button" id="edit-toggle">✣ <span>Edit deck</span></button></div>
+      <section class="view active" id="view-deck">
+        <div class="section-heading"><div><h2>Quick actions</h2><p>Tap to send a command to your PC</p></div><span class="section-count" id="deck-count">09 ACTIONS</span></div>
+        <div class="macro-grid" id="macro-grid">
+          <button class="macro-card blue" data-action="pc.explorer"><span class="tile-icon">▰</span><b>File Explorer</b><small>Browse files</small></button>
+          <button class="macro-card violet" data-action="pc.taskManager"><span class="tile-icon">◫</span><b>Task Manager</b><small>System processes</small></button>
+          <button class="macro-card cyan" data-action="app.launch" data-app="notepad"><span class="tile-icon">▤</span><b>Notepad</b><small>Quick notes</small></button>
+          <button class="macro-card amber" data-action="app.launch" data-app="calculator"><span class="tile-icon">▦</span><b>Calculator</b><small>Quick calculation</small></button>
+          <button class="macro-card pink" data-action="app.launch" data-app="paint"><span class="tile-icon">◒</span><b>Paint</b><small>Creative tools</small></button>
+          <button class="macro-card green" data-action="media" data-media="playPause"><span class="tile-icon">▶</span><b>Play / Pause</b><small>Media playback</small></button>
+          <button class="macro-card cyan" data-action="media" data-media="volumeDown"><span class="tile-icon">◀</span><b>Volume Down</b><small>Audio control</small></button>
+          <button class="macro-card violet" data-action="media" data-media="volumeUp"><span class="tile-icon">◖</span><b>Volume Up</b><small>Audio control</small></button>
+          <button class="macro-card red" data-action="pc.lock"><span class="tile-icon">♙</span><b>Lock PC</b><small>Secure desktop</small></button>
+        </div>
+        <div class="bottom-grid"><div class="info-panel"><div class="panel-heading"><span>◌</span><b>System overview</b><button data-go="system">Details ↗</button></div><div class="mini-metrics"><div><small>CPU LOAD</small><b id="mini-cpu">—<em>%</em></b><div class="meter"><i id="mini-cpu-bar"></i></div></div><div><small>MEMORY</small><b id="mini-ram">—<em>%</em></b><div class="meter purple"><i id="mini-ram-bar"></i></div></div><div class="host-metric"><small>DEVICE</small><b id="mini-host">Not paired</b><span class="live-label">● WAITING</span></div></div></div><div class="tip-panel"><span class="tip-icon">✦</span><div><b>Make it yours</b><p>Enter edit mode to rearrange your macro tiles. Your layout stays saved in this browser.</p></div></div></div>
+      </section>
+      <section class="view" id="view-media"><div class="section-heading"><div><h2>Playback controls</h2><p>Control media playing on your Windows PC</p></div></div><div class="media-panel"><div class="album-art">♫</div><div class="track-info"><small>WINDOWS MEDIA SESSION</small><h2>Now playing on your PC</h2><p>Use the controls below to manage playback.</p></div><div class="player-controls"><button data-media="previous">◀◀</button><button class="play" data-media="playPause">▶</button><button data-media="next">▶▶</button></div><div class="volume-row"><span>◖</span><button data-media="volumeDown">−</button><span>Volume</span><button data-media="volumeUp">+</button><button data-media="mute">Mute</button></div></div></section>
+      <section class="view" id="view-numpad"><div class="section-heading"><div><h2>Virtual numpad</h2><p>Send keystrokes directly to your PC</p></div></div><div class="numpad" id="numpad"><button data-key="NUMLOCK">Num</button><button data-key="/">÷</button><button data-key="*">×</button><button data-key="-">−</button><button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button><button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button><button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button><button data-key="0" class="wide">0</button><button data-key=".">.</button><button data-key="ENTER" class="enter">Enter</button></div></section>
+      <section class="view" id="view-mouse"><div class="section-heading"><div><h2>Touch surface</h2><p>Move your Windows cursor and click</p></div></div><div class="trackpad-wrap"><div class="trackpad" id="trackpad"><span>TOUCH & DRAG TO MOVE CURSOR</span><i>⌖</i></div><div class="mouse-buttons"><button data-click="left">Left click</button><button data-click="right">Right click</button></div><div class="scroll-row"><button data-scroll="120">Scroll up</button><button data-scroll="-120">Scroll down</button></div></div></section>
+      <section class="view" id="view-system"><div class="section-heading"><div><h2>System monitor</h2><p>Live telemetry from your connected Windows device</p></div><button class="subtle-button" id="refresh-monitor">↻ Refresh</button></div><div class="monitor-grid"><div class="monitor-card"><small>PROCESSOR</small><div class="metric-value" id="cpu-value">—<em>%</em></div><div class="meter"><i id="cpu-bar"></i></div><p>Overall CPU utilization</p></div><div class="monitor-card"><small>MEMORY</small><div class="metric-value" id="ram-value">—<em>%</em></div><div class="meter purple"><i id="ram-bar"></i></div><p id="ram-detail">Waiting for device data</p></div><div class="monitor-card wide-card"><small>CONNECTED DEVICE</small><h2 id="system-host">No device connected</h2><p id="system-status">Pair your Windows Companion to receive live system information.</p></div></div></section>
+    </section>
+    <footer class="footer"><span>KEYPANEL WEB <b>•</b> LOCAL CONTROL INTERFACE</span><span>DESIGNED TO STAY IN SYNC</span></footer>
+  </main>
+</div>
+<nav class="mobile-nav"><button class="active" data-view="deck"><span>▦</span>Deck</button><button data-view="media"><span>♫</span>Media</button><button data-view="numpad"><span>⌗</span>Keys</button><button data-view="mouse"><span>⌖</span>Mouse</button><button data-view="system"><span>◌</span>System</button></nav>
+<div class="modal-backdrop" id="settings-modal"><section class="settings-modal"><button class="modal-close" id="close-settings">×</button><div class="eyebrow">DEVICE PAIRING</div><h2>Connect your PC.</h2><p>Start KeyPanel Companion on Windows, then enter its local IP address and six-digit pairing PIN.</p><label>PC address<input id="pc-address" placeholder="192.168.1.100" autocomplete="off"></label><label>Pairing PIN<input id="pc-pin" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" autocomplete="off"></label><label>Port<input id="pc-port" value="8765" inputmode="numeric"></label><button class="primary-button" id="connect-button">Connect to Windows <span>↗</span></button><div class="modal-note" id="modal-note">Connection is made directly over your local network.</div></section></div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body></html>
