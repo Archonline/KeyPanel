@@ -1,7 +1,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
-  let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null;
+  let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false;
   const settings = JSON.parse(localStorage.getItem("keypanel-web-settings") || "{}");
   $("#pc-address").value = settings.host || "";
   $("#pc-pin").value = settings.pin || "";
@@ -79,9 +79,18 @@
   $$("[data-click]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.click",button:b.dataset.click})));
   $$("[data-scroll]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.scroll",delta:Number(b.dataset.scroll)})));
   const pad=$("#trackpad");
-  pad.addEventListener("pointerdown",e=>{lastPointer={x:e.clientX,y:e.clientY};pad.setPointerCapture(e.pointerId)});
-  pad.addEventListener("pointermove",e=>{if(!lastPointer)return;const dx=Math.round((e.clientX-lastPointer.x)*1.5),dy=Math.round((e.clientY-lastPointer.y)*1.5);lastPointer={x:e.clientX,y:e.clientY};if(dx||dy)send({type:"mouse.move",dx,dy})});
-  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,()=>lastPointer=null));
+  pad.addEventListener("pointerdown",e=>{if(e.button!==0)return;pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;pad.setPointerCapture(e.pointerId)});
+  pad.addEventListener("pointermove",e=>{if(!lastPointer)return;const rawX=e.clientX-lastPointer.x,rawY=e.clientY-lastPointer.y;if(Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>7)pointerMoved=true;const dx=Math.round(rawX*1.5),dy=Math.round(rawY*1.5);lastPointer={x:e.clientX,y:e.clientY};if(dx||dy)send({type:"mouse.move",dx,dy})});
+  pad.addEventListener("pointerup",()=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});lastPointer=null;pointerStart=null});
+  ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,()=>{lastPointer=null;pointerStart=null}));
+  const wheel=$("#scroll-wheel");
+  const scrollBy=delta=>send({type:"mouse.scroll",delta:Math.max(-600,Math.min(600,Math.round(delta)))});
+  wheel.addEventListener("wheel",e=>{e.preventDefault();scrollBy(e.deltaY)}, {passive:false});
+  let wheelY=null;
+  wheel.addEventListener("pointerdown",e=>{wheelY=e.clientY;wheel.setPointerCapture(e.pointerId)});
+  wheel.addEventListener("pointermove",e=>{if(wheelY===null)return;const dy=e.clientY-wheelY;wheelY=e.clientY;if(Math.abs(dy)>1)scrollBy(dy*4)});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>wheel.addEventListener(ev,()=>wheelY=null));
+  pad.addEventListener("wheel",e=>{e.preventDefault();scrollBy(e.deltaY)}, {passive:false});
   $("#refresh-monitor").addEventListener("click",requestMonitor);
   setConnected(false);
   if(settings.host&&settings.pin){$("#modal-note").textContent="Saved PC details are ready. Tap Connect to pair.";$("#settings-modal").classList.add("open")}
