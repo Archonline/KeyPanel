@@ -22,3 +22,82 @@
 .wheel-groove i{width:8px;height:38px;border-radius:8px;background:linear-gradient(#68caff,#3977bd);box-shadow:0 0 12px #259fff66}
 .mouse-hint{font-size:10px;color:#7d8eaa;margin:11px 2px}
 @media(max-width:390px){.numpad{grid-template-rows:repeat(5,60px);gap:7px}.numpad .enter{min-height:127px}.trackpad-layout{grid-template-columns:minmax(0,1fr) 54px}.trackpad,.scroll-wheel{height:260px}}
+
+/* Landscape phone: use the short viewport efficiently instead of scaling portrait cards. */
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse){
+  body{min-height:100dvh}
+  .app-shell{min-height:100dvh}
+  .topbar{height:48px;min-height:48px;padding:0 16px}
+  .mobile-brand .brand-mark{width:27px;height:27px;font-size:16px;border-radius:8px}
+  .content{padding:15px 18px 72px;max-width:none}
+  .welcome-row{align-items:center;margin-bottom:15px}
+  .welcome-row h1{font-size:25px;letter-spacing:-.8px;margin:4px 0}
+  .welcome-row p{font-size:10px}
+  .eyebrow{font-size:8px}
+  .edit-button{padding:7px 11px}
+  .section-heading{margin-bottom:10px;align-items:center}
+  .section-heading h2{font-size:14px;margin-bottom:2px}
+  .section-heading p{font-size:10px}
+  .section-count{font-size:8px}
+  .macro-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .macro-card{min-height:91px;padding:10px;border-radius:11px}
+  .tile-icon{width:28px;height:28px;border-radius:9px;font-size:16px}
+  .macro-card b{font-size:10px}
+  .macro-card small{font-size:8px}
+  .bottom-grid{grid-template-columns:1.35fr 1fr;gap:8px;margin-top:10px}
+  .info-panel,.tip-panel{padding:11px;border-radius:11px}
+  .mini-metrics{margin-top:10px;gap:9px}
+  .mini-metrics b{font-size:17px;margin:4px 0}
+  .panel-heading{font-size:10px}
+  .tip-panel p{font-size:9px}
+  .mobile-nav{left:50%;right:auto;transform:translateX(-50%);width:min(570px,94%);height:48px;padding:4px 10px calc(4px + env(safe-area-inset-bottom));grid-template-columns:repeat(5,1fr);border:1px solid #26344d;border-bottom:0;border-radius:13px 13px 0 0}
+  .mobile-nav button{font-size:8px;gap:1px;padding:2px}
+  .mobile-nav button span{font-size:16px}
+  .footer{display:none}
+  /* Keep the keypad fully visible and large enough to tap. */
+  #view-numpad .section-heading{margin-bottom:7px}
+  .numpad{width:min(420px,70vw);margin:0 auto;grid-template-rows:repeat(5,minmax(37px,8.4vh));gap:5px}
+  .numpad button{border-radius:9px;font-size:16px}
+  .numpad button:first-child{font-size:10px}
+  .numpad .enter{min-height:0;font-size:14px}
+  /* Wide touch surface with a slim scroll rail on its right. */
+  .trackpad-wrap{width:min(760px,100%);margin:0 auto}
+  .trackpad-layout{grid-template-columns:minmax(0,1fr) 52px;gap:8px}
+  .trackpad,.scroll-wheel{height:clamp(145px,42vh,245px);border-radius:14px}
+  .wheel-groove{height:clamp(80px,26vh,145px)}
+  .mouse-buttons{margin-top:8px}
+  .mouse-buttons button{padding:9px;font-size:10px}
+  .mouse-hint{font-size:9px;margin:6px 2px}
+  .media-panel{min-height:0;padding:15px;display:grid;grid-template-columns:90px 1fr;grid-template-rows:auto auto;column-gap:16px;justify-items:start;text-align:left}
+  .album-art{grid-row:1 / span 2;width:82px;height:82px;border-radius:17px;font-size:35px;margin:0}
+  .track-info h2{font-size:15px;margin:5px 0}
+  .track-info p{font-size:10px;margin:4px 0}
+  .player-controls{grid-column:2;grid-row:2;margin:8px 0 0;gap:8px}
+  .player-controls button{padding:7px 10px}
+  .player-controls .play{width:38px;height:38px}
+  .volume-row{grid-column:1 / -1;margin-top:12px;gap:8px}
+  .volume-row button{padding:7px 10px}
+  .monitor-grid{gap:8px}
+  .monitor-card{min-height:115px;padding:12px}
+  .metric-value{font-size:27px;margin:10px 0}
+  .wide-card{min-height:80px}
+  .wide-card h2{font-size:15px;margin:8px 0 3px}
+  .monitor-card p{font-size:9px;margin-top:7px}
+  .settings-modal{max-height:calc(100dvh - 20px);overflow:auto;padding:20px}
+  .settings-modal h2{font-size:22px;margin:6px 0}
+  .settings-modal>p{font-size:10px;margin-bottom:12px}
+  .settings-modal label{margin:8px 0}
+  .settings-modal input{padding:9px}
+  .primary-button{padding:10px;margin-top:7px}
+}
+@media (orientation:landscape) and (max-height:420px) and (pointer:coarse){
+  .content{padding-top:10px;padding-bottom:62px}
+  .welcome-row{margin-bottom:9px}
+  .welcome-row h1{font-size:21px}
+  .macro-card{min-height:78px;padding:8px}
+  .tile-icon{width:24px;height:24px;font-size:14px}
+  .numpad{grid-template-rows:repeat(5,minmax(32px,7.2vh));gap:4px}
+  .trackpad,.scroll-wheel{height:clamp(125px,38vh,175px)}
+  .media-panel{padding:10px}
+  .mobile-nav{height:42px}
+}
