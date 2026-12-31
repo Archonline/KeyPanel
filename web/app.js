@@ -73,9 +73,26 @@
     const net=m.network||[];const pick=kind=>net.find(n=>n.kind===kind);
     for(const [kind,prefix] of [["Ethernet","eth"],["Wi-Fi","wifi"]]){const n=pick(kind);$("#"+prefix+"-down").textContent=n?.downloadMbps==null?"—":Number(n.downloadMbps).toFixed(2);$("#"+prefix+"-up").textContent=n?.uploadMbps==null?"—":Number(n.uploadMbps).toFixed(2)}
     const batteries=m.peripheralBatteries||[];
-    const batteryText=term=>{const b=batteries.find(x=>term.test(x.name||""));return b?.levelPercent==null?"Not reported by Windows":b.levelPercent+"%";};
-    $("#keyboard-battery").textContent=batteryText(/keyboard|kbd/i);$("#mouse-battery").textContent=batteryText(/mouse|mse/i);
-    $("#battery-note").textContent=batteries.length?"Only battery values explicitly exposed by Windows are displayed.":"No Bluetooth keyboard/mouse battery endpoints are currently exposed by Windows for this PC.";
+    const batteryTiles=$("#battery-tiles");
+    batteryTiles.replaceChildren();
+    if(batteries.length){
+      batteries.forEach((device,index)=>{
+        const tile=document.createElement("div");
+        const title=document.createElement("b");
+        const level=document.createElement("strong");
+        const name=(device.name||device.id||("Battery device "+(index+1))).replace(/\\s+/g," ").trim();
+        title.textContent=name;
+        level.textContent=device.levelPercent==null?"Level unavailable":device.levelPercent+"%";
+        tile.append(title,level);
+        batteryTiles.append(tile);
+      });
+      $("#battery-note").textContent="Battery levels are shown only when Windows exposes both remaining and full-charge capacity. Some devices or drivers do not provide this data.";
+    }else{
+      const empty=document.createElement("div");
+      empty.textContent="No supported peripheral battery endpoints reported by Windows.";
+      batteryTiles.append(empty);
+      $("#battery-note").textContent="Bluetooth, USB and HID peripherals appear here when Windows exposes a readable battery percentage.";
+    }
     if(m.host){$("#mini-host").textContent=m.host;$("#system-host").textContent=m.host}
   }
   function openSettings(){$("#settings-modal").classList.add("open")}
