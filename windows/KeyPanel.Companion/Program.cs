@@ -7,6 +7,8 @@ using System.Drawing;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using System.Net.NetworkInformation;
+using System.Management;
 
 internal static class Program
 {
@@ -395,7 +397,17 @@ internal static class Program
                     else if (type == "monitor.get")
                     {
                         var memory = Native.Memory();
-                        await Send(socket, new { type = "monitor", cpu = Native.Cpu(), ramUsedMb = memory.used, ramTotalMb = memory.total, gpu = (double?)null, gpuAvailable = false, host = Environment.MachineName });
+                        var gpu = Native.Gpu();
+                        var network = Native.NetworkSpeeds();
+                        var peripheralBatteries = Native.PeripheralBatteries();
+                        await Send(socket, new {
+                            type = "monitor", cpu = Native.Cpu(),
+                            ramLoad = memory.load, ramUsedMb = memory.used, ramFreeMb = memory.free, ramTotalMb = memory.total,
+                            gpuAvailable = gpu.available, gpuName = gpu.name, gpuCorePercent = gpu.corePercent,
+                            gpuVramUsedMb = gpu.vramUsedMb, gpuVramTotalMb = gpu.vramTotalMb, gpuVramPercent = gpu.vramPercent,
+                            gpuCoreSpeedMhz = gpu.coreSpeedMhz, gpuTemperatureC = gpu.temperatureC, gpuNote = gpu.note,
+                            network, peripheralBatteries, host = Environment.MachineName
+                        });
                     }
                     else if (type == "key.tap")
                     {
@@ -502,7 +514,82 @@ static class Native {
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out FILETIME idle,out FILETIME kernel,out FILETIME user);
     [StructLayout(LayoutKind.Sequential)] struct FILETIME { public uint low,high; public ulong Value => ((ulong)high<<32)|low; }
     static ulong lastIdle,lastTotal;
-    public static (long used,long total) Memory() { var s=new MEMORYSTATUSEX { dwLength=(uint)Marshal.SizeOf<MEMORYSTATUSEX>() }; GlobalMemoryStatusEx(ref s); return ((long)((s.ullTotalPhys-s.ullAvailPhys)/1048576),(long)(s.ullTotalPhys/1048576)); }
+    public static (long used,long free,long total,double load) Memory() { var s=new MEMORYSTATUSEX { dwLength=(uint)Marshal.SizeOf<MEMORYSTATUSEX>() }; if(!GlobalMemoryStatusEx(ref s)) return (0,0,0,0); return ((long)((s.ullTotalPhys-s.ullAvailPhys)/1048576),(long)(s.ullAvailPhys/1048576),(long)(s.ullTotalPhys/1048576),s.dwMemoryLoad); }
+
+    private static readonly Dictionary<string,(long sent,long received,DateTime time)> _networkSamples = new(StringComparer.OrdinalIgnoreCase);
+    public static object[] NetworkSpeeds()
+    {
+        var now=DateTime.UtcNow; var rows=new List<object>();
+        foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if(nic.OperationalStatus!=OperationalStatus.Up || nic.NetworkInterfaceType==NetworkInterfaceType.Loopback) continue;
+            var name=nic.Name; var description=nic.Description;
+            var kind=(name.Contains("wi-fi",StringComparison.OrdinalIgnoreCase)||name.Contains("wifi",StringComparison.OrdinalIgnoreCase)||description.Contains("wireless",StringComparison.OrdinalIgnoreCase)||description.Contains("wi-fi",StringComparison.OrdinalIgnoreCase))?"Wi-Fi":
+                (nic.NetworkInterfaceType==NetworkInterfaceType.Ethernet?"Ethernet":"Other");
+            if(kind=="Other") continue;
+            var stats=nic.GetIPv4Statistics(); var sent=(long)stats.BytesSent; var received=(long)stats.BytesReceived;
+            double? up=null,down=null;
+            if(_networkSamples.TryGetValue(name,out var previous))
+            {
+                var seconds=(now-previous.time).TotalSeconds;
+                if(seconds>0.05){up=Math.Max(0,(sent-previous.sent)*8.0/seconds/1_000_000);down=Math.Max(0,(received-previous.received)*8.0/seconds/1_000_000);}
+            }
+            _networkSamples[name]=(sent,received,now);
+            rows.Add(new { name,kind,uploadMbps=up,downloadMbps=down });
+        }
+        return rows.ToArray();
+    }
+
+    public static object Gpu()
+    {
+        try
+        {
+            double? core=null,used=null,total=null;
+            string? name=null;
+            using(var search=new ManagementObjectSearcher(@"root\\cimv2", "SELECT Name FROM Win32_VideoController"))
+            using(var results=search.Get())
+                foreach(ManagementObject item in results){name ??= item["Name"]?.ToString();}
+            try
+            {
+                using var engines=new ManagementObjectSearcher(@"root\\cimv2", "SELECT UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
+                using var rows=engines.Get(); double sum=0; bool found=false;
+                foreach(ManagementObject row in rows){if(double.TryParse(row["UtilizationPercentage"]?.ToString(),out var v)){sum+=v;found=true;}}
+                if(found) core=Math.Round(Math.Clamp(sum,0,100),1);
+            } catch {}
+            try
+            {
+                using var memory=new ManagementObjectSearcher(@"root\\cimv2", "SELECT DedicatedUsage,DedicatedLimit FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory");
+                using var rows=memory.Get(); long u=0,t=0; bool found=false;
+                foreach(ManagementObject row in rows)
+                {
+                    if(long.TryParse(row["DedicatedUsage"]?.ToString(),out var a) && long.TryParse(row["DedicatedLimit"]?.ToString(),out var b)){u+=a;t+=b;found=true;}
+                }
+                if(found){used=u/1048576.0;total=t/1048576.0;}
+            } catch {}
+            var percent=used.HasValue&&total.HasValue&&total.Value>0?Math.Round(used.Value/total.Value*100,1):(double?)null;
+            return new { available=core.HasValue||used.HasValue,name,corePercent=core,vramUsedMb=used,vramTotalMb=total,vramPercent=percent,coreSpeedMhz=(double?)null,temperatureC=(double?)null,note="GPU utilization and dedicated VRAM are reported when the Windows graphics driver exposes them. Core clock and GPU temperature require vendor-specific driver telemetry and are not reported by this standard Windows interface." };
+        } catch(Exception ex){return new { available=false,name=(string?)null,corePercent=(double?)null,vramUsedMb=(double?)null,vramTotalMb=(double?)null,vramPercent=(double?)null,coreSpeedMhz=(double?)null,temperatureC=(double?)null,note="GPU telemetry unavailable: "+ex.Message};}
+    }
+
+    public static object[] PeripheralBatteries()
+    {
+        // Windows does not expose a universal battery API for every Bluetooth HID device.
+        // Return only battery endpoints explicitly surfaced by the system; never estimate.
+        var found=new List<object>();
+        try
+        {
+            using var search=new ManagementObjectSearcher(@"root\\wmi","SELECT InstanceName,RemainingCapacity,Voltage FROM BatteryStatus");
+            using var rows=search.Get();
+            foreach(ManagementObject row in rows)
+            {
+                var id=row["InstanceName"]?.ToString()??"";
+                if(!id.Contains("BTH",StringComparison.OrdinalIgnoreCase) && !id.Contains("Bluetooth",StringComparison.OrdinalIgnoreCase)) continue;
+                if(!uint.TryParse(row["RemainingCapacity"]?.ToString(),out var level)) continue;
+                found.Add(new { name=id,levelPercent=(int?)Math.Clamp((int)level,0,100),source="Windows WMI battery endpoint" });
+            }
+        } catch {}
+        return found.ToArray();
+    }
     public static double? Cpu() { if (!GetSystemTimes(out var i,out var k,out var u)) return null; var idle=i.Value; var total=k.Value+u.Value; var dTotal=total-lastTotal; var dIdle=idle-lastIdle; lastTotal=total; lastIdle=idle; return dTotal==0?null:Math.Round(100.0*(dTotal-dIdle)/dTotal,1); }
     static void KeyEvent(ushort vk,bool up=false) { var x=new INPUT { type=1, U=new InputUnion { ki=new KEYBDINPUT { wVk=vk,dwFlags=up?2u:0u } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
     public static bool Key(string key) { ushort vk=key.ToUpperInvariant() switch { "ENTER"=>0x0D,"BACKSPACE"=>0x08,"TAB"=>0x09,"ESC"=>0x1B,"SPACE"=>0x20,"UP"=>0x26,"DOWN"=>0x28,"LEFT"=>0x25,"RIGHT"=>0x27,"NUMLOCK"=>0x90,"+"=>0xBB,"-"=>0xBD,"*"=>0x6A,"/"=>0x6F,"."=>0x6E, _ when key.Length==1 && char.IsAsciiLetterOrDigit(key[0]) => (ushort)char.ToUpperInvariant(key[0]), _=> (ushort)0 }; if(vk==0)return false; KeyEvent(vk); KeyEvent(vk,true); return true; }
