@@ -5,6 +5,8 @@ using System.Text.Json;
 using System.Windows.Forms;
 using System.Drawing;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 
 internal static class Program
 {
@@ -16,6 +18,7 @@ internal static class Program
     private static NotifyIcon? _tray;
     private static ToolStripMenuItem? _statusItem;
     private static CancellationTokenSource _shutdown = new();
+    private static readonly Dictionary<string, string> _installedShortcuts = new(StringComparer.Ordinal);
 
     [STAThread]
     private static void Main()
@@ -252,6 +255,17 @@ internal static class Program
                         if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok" });
                     }
+                    else if (type == "app.list")
+                    {
+                        var apps = GetInstalledShortcuts();
+                        await Send(socket, new { type = "app.list", apps });
+                    }
+                    else if (type == "app.open")
+                    {
+                        var id = root.TryGetProperty("id", out var appId) ? appId.GetString() : null;
+                        if (string.IsNullOrWhiteSpace(id) || !_installedShortcuts.TryGetValue(id, out var shortcut)) { await Send(socket, new { type = "error", message = "Shortcut not found. Refresh the installed-app list." }); continue; }
+                        Native.LaunchShortcut(shortcut); await Send(socket, new { type = "ok", message = "Launching app" });
+                    }
                     else if (type == "monitor.get")
                     {
                         var memory = Native.Memory();
@@ -281,6 +295,39 @@ internal static class Program
         }
     }
 
+    private static object[] GetInstalledShortcuts()
+    {
+        var roots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu)
+        }.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var found = new List<(string id, string name, string path)>();
+        _installedShortcuts.Clear();
+        foreach (var root in roots)
+        {
+            try
+            {
+                foreach (var path in Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        var full = Path.GetFullPath(path);
+                        if (!full.StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                        var name = Path.GetFileNameWithoutExtension(full);
+                        if (string.IsNullOrWhiteSpace(name) || name.StartsWith("Uninstall", StringComparison.OrdinalIgnoreCase)) continue;
+                        var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(full)))[..16].ToLowerInvariant();
+                        if (_installedShortcuts.TryAdd(id, full)) found.Add((id, name, full));
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+        return found.OrderBy(x => x.name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => (object)new { id = x.id, name = x.name }).ToArray();
+    }
+
     private static Task Send(WebSocket socket, object value)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
@@ -306,6 +353,15 @@ static class Native {
     [DllImport("user32.dll", SetLastError=true)] static extern bool LockWorkStation();
     public static void Lock() => LockWorkStation();
     public static void Launch(string target) { var allowed = new[] { "taskmgr.exe", "explorer.exe", "notepad.exe", "calc.exe", "mspaint.exe", "ms-settings:" }; if (!allowed.Contains(target, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Launch target is not approved."); Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+    public static void LaunchShortcut(string shortcut)
+    {
+        var roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu) }.Where(Directory.Exists);
+        var full = Path.GetFullPath(shortcut);
+        var valid = roots.Any(root => full.StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        if (!valid || !File.Exists(full) || !string.Equals(Path.GetExtension(full), ".lnk", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Only installed Start Menu shortcuts can be launched.");
+        Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
+    }
 
     [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public InputUnion U; }
     [StructLayout(LayoutKind.Explicit)] struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
