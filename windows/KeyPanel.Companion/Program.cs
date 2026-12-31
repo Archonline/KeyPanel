@@ -394,6 +394,7 @@ internal static class Program
                         if (string.IsNullOrWhiteSpace(id) || !_installedShortcuts.TryGetValue(id, out var shortcut)) { await Send(socket, new { type = "error", message = "Shortcut not found. Refresh the installed-app list." }); continue; }
                         Native.LaunchShortcut(shortcut); await Send(socket, new { type = "ok", message = "Launching app" });
                     }
+                    else if (type == "ping") { await Send(socket, new { type = "pong" }); }
                     else if (type == "monitor.get")
                     {
                         var memory = Native.Memory();
