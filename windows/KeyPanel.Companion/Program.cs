@@ -8,7 +8,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Net.NetworkInformation;
-using System.Management;
+using System.Management;\nusing Windows.Media.Control;
 
 internal static class Program
 {
@@ -419,6 +419,10 @@ internal static class Program
                     else if (type == "mouse.move") { Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32()); await Send(socket, new { type = "ok" }); }
                     else if (type == "mouse.click") { Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left"); await Send(socket, new { type = "ok" }); }
                     else if (type == "mouse.scroll") { Native.Scroll(root.GetProperty("delta").GetInt32()); await Send(socket, new { type = "ok" }); }
+                    else if (type == "media.get")
+                    {
+                        await Send(socket, await GetMediaState());
+                    }
                     else if (type == "media")
                     {
                         var action = root.GetProperty("action").GetString() ?? "";
@@ -431,6 +435,30 @@ internal static class Program
                 catch (Exception ex) { await Send(socket, new { type = "error", message = ex.Message }); }
             }
             SetStatus("KeyPanel Companion — listening for phone");
+        }
+    }
+
+    private static async Task<object> GetMediaState()
+    {
+        try
+        {
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var session = manager.GetCurrentSession();
+            if (session == null) return new { type = "media.state", title = "", artist = "", album = "", playbackStatus = "Stopped", source = "NO ACTIVE MEDIA SESSION" };
+            var properties = await session.TryGetMediaPropertiesAsync();
+            var playback = session.GetPlaybackInfo();
+            return new {
+                type = "media.state",
+                title = properties?.Title ?? "",
+                artist = properties?.Artist ?? "",
+                album = properties?.AlbumTitle ?? "",
+                playbackStatus = playback?.PlaybackStatus.ToString() ?? "Unknown",
+                source = session.SourceAppUserModelId ?? "WINDOWS MEDIA SESSION"
+            };
+        }
+        catch
+        {
+            return new { type = "media.state", title = "", artist = "", album = "", playbackStatus = "Unknown", source = "MEDIA DETAILS UNAVAILABLE" };
         }
     }
 
