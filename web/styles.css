@@ -148,3 +148,48 @@ body.maximized #maximize-toggle{display:grid;place-items:center;pointer-events:a
 .mouse-page-controls button{min-height:48px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:12px;background:var(--panel,#171d2b);color:var(--text,#eef2ff);font:600 13px inherit;display:flex;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}
 .mouse-page-controls button:active{transform:translateY(1px);filter:brightness(1.2)}
 .mouse-page-controls button span{font-size:17px;color:var(--accent,#7da8ff)}
+
+/* Fullscreen workspace: the active tool owns the entire usable phone viewport. */
+body.maximized .topbar{display:flex!important;position:fixed;z-index:15;top:calc(5px + env(safe-area-inset-top));right:8px;width:44px;height:44px;padding:0;border:0;background:transparent;backdrop-filter:none}
+body.maximized .topbar>*:not(.top-actions){display:none!important}
+body.maximized .top-actions{gap:0}
+body.maximized #maximize-toggle{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#111d30ed;border-color:#426184;font-size:22px;box-shadow:0 5px 20px #0008}
+body.maximized #settings-top,body.maximized .connection-pill{display:none!important}
+body.maximized .content{height:100dvh;min-height:100dvh;overflow-y:auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(78px + env(safe-area-inset-bottom));}
+body.maximized .view.active{min-height:calc(100dvh - 88px);display:flex;flex-direction:column;gap:14px}
+body.maximized .section-heading{margin:0 52px 4px 2px;min-height:32px}
+body.maximized .macro-grid{flex:1;align-content:stretch;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(112px,1fr);gap:12px}
+body.maximized .macro-card{min-height:0;padding:clamp(13px,3vw,24px);border-radius:18px;justify-content:space-between}
+body.maximized .tile-icon{width:clamp(44px,9vw,68px);height:clamp(44px,9vw,68px);font-size:clamp(24px,5vw,36px);border-radius:16px}
+body.maximized .macro-card b{font-size:clamp(14px,2.4vw,19px)}
+body.maximized .macro-card small{font-size:clamp(10px,1.7vw,13px)}
+body.maximized .macro-order-controls{display:flex;gap:14px;font-size:18px}
+body.maximized .numpad{width:min(680px,100%);margin:0 auto;flex:1;grid-template-rows:repeat(5,minmax(58px,1fr));gap:clamp(8px,2vw,14px)}
+body.maximized .numpad button{font-size:clamp(21px,4vw,32px);border-radius:17px}
+body.maximized .numpad button:first-child{font-size:clamp(13px,2vw,17px)}
+body.maximized .numpad .enter{min-height:0}
+body.maximized .trackpad-wrap{width:100%;max-width:none;flex:1;display:flex;flex-direction:column}
+body.maximized .trackpad-layout{flex:1;grid-template-columns:minmax(0,1fr) clamp(64px,12vw,100px)}
+body.maximized .trackpad,body.maximized .scroll-wheel{height:100%;min-height:230px}
+body.maximized .trackpad{font-size:12px}
+body.maximized .mouse-buttons button,body.maximized .mouse-page-controls button{padding:clamp(15px,3vh,24px);font-size:clamp(14px,2.4vw,19px)}
+body.maximized .mobile-nav{opacity:1;bottom:0;background:#0b1220f5}
+body.maximized .media-panel{flex:1;min-height:0;justify-content:space-evenly}
+body.maximized .album-art{width:clamp(130px,25vw,210px);height:clamp(130px,25vw,210px);font-size:clamp(54px,10vw,80px)}
+body.maximized .player-controls button,body.maximized .volume-row button{padding:18px 22px;font-size:16px}
+body.maximized .monitor-grid{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(125px,1fr)}
+body.maximized .monitor-card{min-height:0;padding:clamp(14px,2.5vw,24px)}
+body.maximized .metric-value{font-size:clamp(36px,5vw,54px)}
+body.maximized .apps-grid{flex:1;grid-auto-rows:minmax(112px,1fr)}
+body.maximized .surface-macros{gap:10px}
+@media(orientation:landscape) and (max-width:950px){
+ body.maximized .macro-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(82px,1fr)}
+ body.maximized .numpad{width:min(720px,78vw);grid-template-rows:repeat(5,minmax(40px,1fr))}
+ body.maximized .trackpad-layout{grid-template-columns:minmax(0,1fr) 64px}
+ body.maximized .trackpad,body.maximized .scroll-wheel{min-height:160px}
+}
+@media(max-width:430px) and (orientation:portrait){
+ body.maximized .macro-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(135px,1fr)}
+ body.maximized .numpad{grid-template-rows:repeat(5,minmax(54px,1fr))}
+ body.maximized .monitor-grid{grid-template-columns:1fr 1fr}
+}
