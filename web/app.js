@@ -1,7 +1,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
-  let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false;
+  let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
   const settings = JSON.parse(localStorage.getItem("keypanel-web-settings") || "{}");
   $("#pc-address").value = settings.host || window.location.hostname;
   $("#pc-pin").value = settings.pin || "";
@@ -34,25 +34,42 @@
     if(!socket || socket.readyState!==WebSocket.OPEN || !paired){notify("Connect to your Windows PC first.");return false}
     socket.send(JSON.stringify(data));return true;
   }
-  function connect(){
-    const host=$("#pc-address").value.trim(),pin=$("#pc-pin").value.trim(),port=$("#pc-port").value.trim()||"8765";
-    if(!host||!/^\d{6}$/.test(pin)){notify("Enter the PC address and six-digit PIN.");return}
-    if(socket){try{socket.close()}catch{}}
-    localStorage.setItem("keypanel-web-settings",JSON.stringify({host,pin,port}));
-    $("#modal-note").textContent="Connecting to "+host+"…";
-    try{socket=new WebSocket("ws://"+host+":"+port+"/keypanel/")}catch(e){$("#modal-note").textContent="Invalid address or browser connection error.";return}
-    socket.onopen=()=>socket.send(JSON.stringify({type:"auth",pin}));
-    socket.onmessage=(event)=>{
+  function stopKeepAlive(){if(keepAliveTimer){clearInterval(keepAliveTimer);keepAliveTimer=null}}
+  function startKeepAlive(){stopKeepAlive();keepAliveTimer=setInterval(()=>{if(document.visibilityState==="visible"&&paired)send({type:"monitor.get"})},20000)}
+  function scheduleReconnect(){
+    if(manualDisconnect||!connectionConfig||reconnectTimer)return;
+    const delay=Math.min(30000,1000*Math.pow(2,Math.min(reconnectAttempts++,5)));
+    $("#connection-text").textContent="Reconnecting…";
+    reconnectTimer=setTimeout(()=>{reconnectTimer=null;openSocket(true)},delay);
+  }
+  function openSocket(isRetry=false){
+    if(!connectionConfig)return;
+    if(socket&&socket.readyState!==WebSocket.CLOSED&&socket.readyState!==WebSocket.CLOSING){try{socket.close()}catch{}}
+    const {host,pin,port}=connectionConfig;
+    authenticated=false;setConnected(false);
+    try{socket=new WebSocket("ws://"+host+":"+port+"/keypanel/")}catch(e){if(!isRetry)$("#modal-note").textContent="Invalid address or browser connection error.";scheduleReconnect();return}
+    const current=socket;
+    current.onopen=()=>{if(socket===current)current.send(JSON.stringify({type:"auth",pin}))};
+    current.onmessage=(event)=>{
       let msg;try{msg=JSON.parse(event.data)}catch{return}
-      if(msg.type==="auth.ok"){setConnected(true,host);$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";notify("KeyPanel connected to "+host);requestMonitor();requestApps()}
-      else if(msg.type==="auth.error"){setConnected(false);$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");socket.close()}
+      if(msg.type==="auth.ok"){authenticated=true;reconnectAttempts=0;setConnected(true,host);startKeepAlive();$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";if(!isRetry)notify("KeyPanel connected to "+host);requestMonitor();requestApps()}
+      else if(msg.type==="auth.error"){authenticated=false;manualDisconnect=true;setConnected(false);stopKeepAlive();$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");current.close()}
       else if(msg.type==="monitor")updateMonitor(msg);
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="error")notify(msg.message||"Command failed.");
     };
-    socket.onerror=()=>{$("#modal-note").textContent="Could not reach the companion. Check the IP, firewall and network.";setConnected(false)};
-    socket.onclose=()=>{setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection closed. Check that KeyPanel Companion is running."};
+    current.onerror=()=>{if(socket===current){setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection interrupted. Reconnecting…"}};
+    current.onclose=()=>{if(socket!==current)return;authenticated=false;stopKeepAlive();setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection lost. Reconnecting automatically…";scheduleReconnect()};
   }
+  function connect(){
+    const host=$("#pc-address").value.trim(),pin=$("#pc-pin").value.trim(),port=$("#pc-port").value.trim()||"8765";
+    if(!host||!/^[0-9]{6}$/.test(pin)){notify("Enter the PC address and six-digit PIN.");return}
+    manualDisconnect=false;reconnectAttempts=0;connectionConfig={host,pin,port};
+    localStorage.setItem("keypanel-web-settings",JSON.stringify(connectionConfig));
+    if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
+    $("#modal-note").textContent="Connecting to "+host+"…";openSocket(false);
+  }
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&connectionConfig&&!paired){if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}openSocket(true)}else if(document.visibilityState==="visible"&&paired)send({type:"monitor.get"})});
   function requestMonitor(){send({type:"monitor.get"})}
   function requestApps(){if(send({type:"app.list"}))$("#apps-status").textContent="Scanning Start Menu shortcuts…";}
   function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||"▣";const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":""):"No Start Menu shortcuts were found on this PC.";}
