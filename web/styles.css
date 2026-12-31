@@ -136,3 +136,9 @@ body.maximized .mobile-nav:active{opacity:1}
 @keyframes standby-drift{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(45deg)}}
 @keyframes standby-orbit{from{transform:translate(-30vw,-10vh)}to{transform:translate(30vw,10vh)}}
 @media(max-width:850px){.surface-macros{grid-template-columns:repeat(3,minmax(0,1fr))}.section-actions button{padding:8px}}
+
+body.maximized .topbar{display:flex!important;position:fixed;top:0;left:0;right:0;height:48px;min-height:48px;padding:4px 12px;background:transparent;border:0;z-index:90;pointer-events:none}
+body.maximized .topbar>*:not(.top-actions){display:none!important}
+body.maximized .top-actions{margin-left:auto;pointer-events:none}
+body.maximized .top-actions>*:not(#maximize-toggle){display:none!important}
+body.maximized #maximize-toggle{display:grid;place-items:center;pointer-events:auto;background:#101a2bcc;border-color:#354969;box-shadow:0 5px 18px #0007}
