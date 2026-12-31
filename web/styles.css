@@ -142,3 +142,9 @@ body.maximized .topbar>*:not(.top-actions){display:none!important}
 body.maximized .top-actions{margin-left:auto;pointer-events:none}
 body.maximized .top-actions>*:not(#maximize-toggle){display:none!important}
 body.maximized #maximize-toggle{display:grid;place-items:center;pointer-events:auto;background:#101a2bcc;border-color:#354969;box-shadow:0 5px 18px #0007}
+
+/* Dedicated page navigation keys in the mouse control surface */
+.mouse-page-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mouse-page-controls button{min-height:48px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:12px;background:var(--panel,#171d2b);color:var(--text,#eef2ff);font:600 13px inherit;display:flex;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}
+.mouse-page-controls button:active{transform:translateY(1px);filter:brightness(1.2)}
+.mouse-page-controls button span{font-size:17px;color:var(--accent,#7da8ff)}
