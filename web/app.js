@@ -51,6 +51,7 @@
   };
   let profiles=JSON.parse(localStorage.getItem("keypanel-profiles")||"null");
   if(!profiles){profiles=Object.fromEntries(Object.entries(profilePresets).map(([k,v])=>[k,v.map(m=>({...m}))]));localStorage.setItem("keypanel-profiles",JSON.stringify(profiles))}
+  if(profiles&&["Streaming","Coding","Video Editing"].every(k=>Array.isArray(profiles[k]))&&["Streaming","Coding","Video Editing"].every(k=>JSON.stringify(profiles[k])===JSON.stringify(profiles.Default))){profiles=Object.fromEntries(Object.entries(profilePresets).map(([k,v])=>[k,v.map(m=>({...m}))]));localStorage.setItem("keypanel-profiles",JSON.stringify(profiles))}
   let macros=profiles[activeProfile]||profiles.Default;
   function logCommand(message){$("#command-message").textContent=message;$("#command-time").textContent=new Date().toLocaleTimeString()}
   function persistMacros(){profiles[activeProfile]=macros;localStorage.setItem("keypanel-profiles",JSON.stringify(profiles));localStorage.setItem("keypanel-profile",activeProfile)}
