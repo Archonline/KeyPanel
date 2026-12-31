@@ -573,20 +573,31 @@ static class Native {
 
     public static object[] PeripheralBatteries()
     {
-        // Windows does not expose a universal battery API for every Bluetooth HID device.
-        // Return only battery endpoints explicitly surfaced by the system; never estimate.
+        // WMI RemainingCapacity is a capacity value, not a percentage.
+        // Calculate a percentage only when Windows also exposes full-charge capacity.
         var found=new List<object>();
         try
         {
-            using var search=new ManagementObjectSearcher(@"root\\wmi","SELECT InstanceName,RemainingCapacity,Voltage FROM BatteryStatus");
-            using var rows=search.Get();
-            foreach(ManagementObject row in rows)
-            {
-                var id=row["InstanceName"]?.ToString()??"";
-                if(!id.Contains("BTH",StringComparison.OrdinalIgnoreCase) && !id.Contains("Bluetooth",StringComparison.OrdinalIgnoreCase)) continue;
-                if(!uint.TryParse(row["RemainingCapacity"]?.ToString(),out var level)) continue;
-                found.Add(new { name=id,levelPercent=(int?)Math.Clamp((int)level,0,100),source="Windows WMI battery endpoint" });
-            }
+            var full=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+            using(var search=new ManagementObjectSearcher(@"root\\wmi","SELECT InstanceName,FullChargedCapacity FROM BatteryFullChargedCapacity"))
+            using(var rows=search.Get())
+                foreach(ManagementObject row in rows)
+                {
+                    var id=row["InstanceName"]?.ToString()??"";
+                    if(double.TryParse(row["FullChargedCapacity"]?.ToString(),out var capacity)&&capacity>0) full[id]=capacity;
+                }
+            using(var search=new ManagementObjectSearcher(@"root\\wmi","SELECT InstanceName,RemainingCapacity FROM BatteryStatus"))
+            using(var rows=search.Get())
+                foreach(ManagementObject row in rows)
+                {
+                    var id=row["InstanceName"]?.ToString()??"";
+                    if(!id.Contains("BTH",StringComparison.OrdinalIgnoreCase) && !id.Contains("Bluetooth",StringComparison.OrdinalIgnoreCase)) continue;
+                    if(!double.TryParse(row["RemainingCapacity"]?.ToString(),out var remaining)) continue;
+                    var match=full.FirstOrDefault(x=>id.StartsWith(x.Key,StringComparison.OrdinalIgnoreCase)||x.Key.StartsWith(id,StringComparison.OrdinalIgnoreCase));
+                    if(string.IsNullOrEmpty(match.Key)||match.Value<=0) continue;
+                    var percent=(int)Math.Clamp(Math.Round(remaining/match.Value*100),0,100);
+                    found.Add(new { name=id,levelPercent=percent,source="Windows Bluetooth battery endpoint" });
+                }
         } catch {}
         return found.ToArray();
     }
