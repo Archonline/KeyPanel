@@ -12,15 +12,21 @@ Responsive browser control deck for the existing KeyPanel Windows Companion prot
 - Local macro tile order persistence.
 - Web app manifest and service worker foundation.
 
-## Run locally
+## Run with Windows Companion (recommended)
 
-From the repository root, start a static server:
+The Windows Companion now bundles the web client and starts its HTTP host automatically when the companion launches. No separate Python command or static server is needed.
 
-```powershell
-py -m http.server 8080 --directory web
-```
+1. Run `Install-KeyPanel-Receiver.ps1` once as administrator to reserve the listener URLs and add Private-network firewall rules for TCP 8765 (control receiver) and TCP 8080 (web app).
+2. Open `KeyPanel.Companion.exe`.
+3. On the PC, open `http://localhost:8080`, or choose **Open KeyPanel Web App** from the companion tray menu.
+4. On your phone on the same trusted local network, open `http://<WINDOWS-PC-IP>:8080`.
+5. In KeyPanel Web, enter the Windows PC IPv4 address and the six-digit PIN shown by the companion.
 
-Open `http://localhost:8080` on the Windows PC. On another device on the same trusted Wi-Fi, open `http://<WINDOWS-PC-IP>:8080`. Allow TCP 8080 through Windows Firewall on Private networks if prompted. Keep KeyPanel Companion running on TCP 8765.
+The companion serves the bundled web files on TCP 8080 and accepts authenticated control commands on TCP 8765. Both services stop when the companion exits.
+
+## Development-only alternative
+
+To preview web changes without rebuilding the companion, run `py -m http.server 8080 --directory web` from the repository root. Stop the standalone server before launching the companion to avoid a port conflict.
 
 In KeyPanel Web, enter the Windows PC's IPv4 address and the six-digit PIN shown by KeyPanel Companion. The browser connects directly to `ws://<host>:8765/keypanel/` and uses the existing `auth`, `pc.*`, `app.launch`, `media`, `key.tap`, `mouse.*`, and `monitor.get` message types.
 
