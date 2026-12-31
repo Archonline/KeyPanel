@@ -140,7 +140,7 @@
   try{const order=JSON.parse(localStorage.getItem("keypanel-web-order")||"null");if(order){const keys=order.map(html=>{const t=document.createElement("div");t.innerHTML=html;const c=t.firstElementChild;return c&&[c.dataset.action,c.dataset.app,c.dataset.media].join("|")});keys.forEach(k=>{const card=$$(".macro-card").find(c=>[c.dataset.action,c.dataset.app,c.dataset.media].join("|")===k);if(card)$("#macro-grid").append(card)})}}catch{}
   // Macro cards are rendered with their own action handlers by renderMacros().
   $$("[data-media]").forEach(b=>b.addEventListener("click",()=>send({type:"media",action:b.dataset.media})));
-  $$("#numpad [data-key]").forEach(b=>b.addEventListener("click",()=>send({type:"key.tap",key:b.dataset.key})));
+  $$("[data-key]").forEach(b=>b.addEventListener("click",()=>send({type:"key.tap",key:b.dataset.key})));
   $$("[data-click]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.click",button:b.dataset.click})));
   $$("[data-scroll]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.scroll",delta:Number(b.dataset.scroll)})));
   const pad=$("#trackpad");
