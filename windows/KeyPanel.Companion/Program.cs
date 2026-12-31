@@ -589,7 +589,7 @@ static class Native {
                 }
 
             var full = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            using (var search = new ManagementObjectSearcher(@"root\\wmi", "SELECT InstanceName,FullChargedCapacity FROM BatteryFullChargedCapacity"))
+            using (var search = new ManagementObjectSearcher(@"root\wmi", "SELECT InstanceName,FullChargedCapacity FROM BatteryFullChargedCapacity"))
             using (var rows = search.Get())
                 foreach (ManagementObject row in rows)
                 {
@@ -598,7 +598,7 @@ static class Native {
                         full[id] = capacity;
                 }
 
-            using (var search = new ManagementObjectSearcher(@"root\\wmi", "SELECT InstanceName,RemainingCapacity FROM BatteryStatus"))
+            using (var search = new ManagementObjectSearcher(@"root\wmi", "SELECT InstanceName,RemainingCapacity FROM BatteryStatus"))
             using (var rows = search.Get())
                 foreach (ManagementObject row in rows)
                 {
