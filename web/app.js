@@ -89,9 +89,9 @@
     current.onopen=()=>{if(socket===current)current.send(JSON.stringify({type:"auth",pin}))};
     current.onmessage=(event)=>{
       let msg;try{msg=JSON.parse(event.data)}catch{return}
-      if(msg.type==="auth.ok"){authenticated=true;reconnectAttempts=0;setConnected(true,host);startKeepAlive();$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";if(!isRetry)notify("KeyPanel connected to "+host);requestMonitor();requestApps()}
+      if(msg.type==="auth.ok"){authenticated=true;reconnectAttempts=0;setConnected(true,host);startKeepAlive();$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";if(!isRetry)notify("KeyPanel connected to "+host);requestMonitor();requestApps();send({type:"media.get"})}
       else if(msg.type==="auth.error"){authenticated=false;manualDisconnect=true;setConnected(false);stopKeepAlive();$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");current.close()}
-      else if(msg.type==="monitor")updateMonitor(msg);
+      else if(msg.type==="monitor")updateMonitor(msg);\n      else if(msg.type==="media.state")updateMediaState(msg);
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="error")notify(msg.message||"Command failed.");
     };
@@ -152,6 +152,20 @@
     }
     if(m.host){$("#mini-host").textContent=m.host;$("#system-host").textContent=m.host}
   }
+  function updateMediaState(m){
+    const title=(m.title||"").trim(),artist=(m.artist||"").trim(),album=(m.album||"").trim();
+    const playing=m.playbackStatus==="Playing";
+    $("#track-title").textContent=title||"Nothing playing";
+    $("#track-artist").textContent=artist||(title?"Unknown artist":"Start music on your PC to see track details here.");
+    $("#track-album").textContent=album;
+    $("#media-source").textContent=m.source||"WINDOWS MEDIA SESSION";
+    $("#album-art").classList.toggle("is-playing",playing);
+    $("#album-art").classList.toggle("is-paused",!!title&&!playing);
+    const note=$("#album-art .album-note");
+    note.textContent=playing?"♫":(title?"Ⅱ":"♫");
+  }
+  let mediaPollTimer=null;
+  function startMediaPolling(){if(mediaPollTimer)clearInterval(mediaPollTimer);send({type:"media.get"});mediaPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.get"})},2500)}
   function openSettings(){$("#settings-modal").classList.add("open")}
   $("#open-settings").addEventListener("click",openSettings);$("#settings-top").addEventListener("click",openSettings);$("#close-settings").addEventListener("click",()=>$("#settings-modal").classList.remove("open"));
   $("#settings-modal").addEventListener("click",e=>{if(e.target.id==="settings-modal")e.currentTarget.classList.remove("open")});
@@ -161,7 +175,7 @@
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
     $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
     $("#page-name").textContent=pages[view][0];$("#page-title").textContent=pages[view][0];$("#page-subtitle").textContent=pages[view][1];
-    if(view==="system")requestMonitor();
+    if(view==="system")requestMonitor();\n    if(view==="media")startMediaPolling();else if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}
   }
   $$("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
