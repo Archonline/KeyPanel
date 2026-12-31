@@ -59,9 +59,23 @@
     const ram=m.ramTotalMb?Math.round(m.ramUsedMb/m.ramTotalMb*100):0;
     $("#cpu-value").innerHTML=(m.cpu==null?"—":cpu.toFixed(0))+"<em>%</em>";$("#cpu-bar").style.width=cpu+"%";
     $("#ram-value").innerHTML=ram+"<em>%</em>";$("#ram-bar").style.width=ram+"%";
-    $("#ram-detail").textContent=m.ramUsedMb+" MB used of "+m.ramTotalMb+" MB";
+    const mb=v=>v==null?"—":(v>=1024?(v/1024).toFixed(1)+" GB":Math.round(v)+" MB");
+    $("#ram-detail").textContent=mb(m.ramUsedMb)+" used of "+mb(m.ramTotalMb);
+    $("#ram-load").textContent=(m.ramLoad??ram)+"%";$("#ram-used").textContent=mb(m.ramUsedMb);$("#ram-free").textContent=mb(m.ramFreeMb);
     $("#mini-cpu").innerHTML=(m.cpu==null?"—":cpu.toFixed(0))+"<em>%</em>";$("#mini-cpu-bar").style.width=cpu+"%";
     $("#mini-ram").innerHTML=ram+"<em>%</em>";$("#mini-ram-bar").style.width=ram+"%";
+    const gpuPct=m.gpuCorePercent;$("#gpu-core").innerHTML=(gpuPct==null?"—":Number(gpuPct).toFixed(0))+"<em>%</em>";$("#gpu-core-bar").style.width=(gpuPct==null?0:Math.max(0,Math.min(100,gpuPct)))+"%";
+    $("#gpu-name").textContent=m.gpuName||"GPU name unavailable";
+    $("#gpu-clock").textContent=m.gpuCoreSpeedMhz==null?"Not exposed by driver":m.gpuCoreSpeedMhz+" MHz";
+    $("#gpu-temp").textContent=m.gpuTemperatureC==null?"Not exposed by driver":m.gpuTemperatureC+" °C";
+    const vramPct=m.gpuVramPercent;$("#gpu-vram").innerHTML=(vramPct==null?"—":Number(vramPct).toFixed(0))+"<em>%</em>";$("#gpu-vram-bar").style.width=(vramPct==null?0:Math.max(0,Math.min(100,vramPct)))+"%";
+    $("#gpu-vram-detail").textContent=m.gpuVramUsedMb==null?"VRAM data unavailable":mb(m.gpuVramUsedMb)+" used of "+mb(m.gpuVramTotalMb);
+    const net=m.network||[];const pick=kind=>net.find(n=>n.kind===kind);
+    for(const [kind,prefix] of [["Ethernet","eth"],["Wi-Fi","wifi"]]){const n=pick(kind);$("#"+prefix+"-down").textContent=n?.downloadMbps==null?"—":Number(n.downloadMbps).toFixed(2);$("#"+prefix+"-up").textContent=n?.uploadMbps==null?"—":Number(n.uploadMbps).toFixed(2)}
+    const batteries=m.peripheralBatteries||[];
+    const batteryText=term=>{const b=batteries.find(x=>term.test(x.name||""));return b?.levelPercent==null?"Not reported by Windows":b.levelPercent+"%";};
+    $("#keyboard-battery").textContent=batteryText(/keyboard|kbd/i);$("#mouse-battery").textContent=batteryText(/mouse|mse/i);
+    $("#battery-note").textContent=batteries.length?"Only battery values explicitly exposed by Windows are displayed.":"No Bluetooth keyboard/mouse battery endpoints are currently exposed by Windows for this PC.";
     if(m.host){$("#mini-host").textContent=m.host;$("#system-host").textContent=m.host}
   }
   function openSettings(){$("#settings-modal").classList.add("open")}
