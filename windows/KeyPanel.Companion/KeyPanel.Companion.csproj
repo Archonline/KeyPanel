@@ -12,7 +12,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="..\\..\\web\\**\\*" Exclude="..\\..\\web\\README.md">
+    <EmbeddedResource Include="../../web/**/*" Exclude="../../web/README.md">
       <LogicalName>KeyPanel.Web.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
