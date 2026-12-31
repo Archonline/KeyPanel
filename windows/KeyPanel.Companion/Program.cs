@@ -540,25 +540,25 @@ static class Native {
         return rows.ToArray();
     }
 
-    public static object Gpu()
+    public static dynamic Gpu()
     {
         try
         {
             double? core=null,used=null,total=null;
             string? name=null;
-            using(var search=new ManagementObjectSearcher(@"root\\cimv2", "SELECT Name FROM Win32_VideoController"))
+            using(var search=new ManagementObjectSearcher(@"root\cimv2", "SELECT Name FROM Win32_VideoController"))
             using(var results=search.Get())
                 foreach(ManagementObject item in results){name ??= item["Name"]?.ToString();}
             try
             {
-                using var engines=new ManagementObjectSearcher(@"root\\cimv2", "SELECT UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
+                using var engines=new ManagementObjectSearcher(@"root\cimv2", "SELECT UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
                 using var rows=engines.Get(); double sum=0; bool found=false;
                 foreach(ManagementObject row in rows){if(double.TryParse(row["UtilizationPercentage"]?.ToString(),out var v)){sum+=v;found=true;}}
                 if(found) core=Math.Round(Math.Clamp(sum,0,100),1);
             } catch {}
             try
             {
-                using var memory=new ManagementObjectSearcher(@"root\\cimv2", "SELECT DedicatedUsage,DedicatedLimit FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory");
+                using var memory=new ManagementObjectSearcher(@"root\cimv2", "SELECT DedicatedUsage,DedicatedLimit FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory");
                 using var rows=memory.Get(); long u=0,t=0; bool found=false;
                 foreach(ManagementObject row in rows)
                 {
