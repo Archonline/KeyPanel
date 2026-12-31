@@ -91,7 +91,8 @@
       let msg;try{msg=JSON.parse(event.data)}catch{return}
       if(msg.type==="auth.ok"){authenticated=true;reconnectAttempts=0;setConnected(true,host);startKeepAlive();$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";if(!isRetry)notify("KeyPanel connected to "+host);requestMonitor();requestApps();send({type:"media.get"})}
       else if(msg.type==="auth.error"){authenticated=false;manualDisconnect=true;setConnected(false);stopKeepAlive();$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");current.close()}
-      else if(msg.type==="monitor")updateMonitor(msg);\n      else if(msg.type==="media.state")updateMediaState(msg);
+      else if(msg.type==="monitor")updateMonitor(msg);
+      else if(msg.type==="media.state")updateMediaState(msg);
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="error")notify(msg.message||"Command failed.");
     };
@@ -175,7 +176,8 @@
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
     $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
     $("#page-name").textContent=pages[view][0];$("#page-title").textContent=pages[view][0];$("#page-subtitle").textContent=pages[view][1];
-    if(view==="system")requestMonitor();\n    if(view==="media")startMediaPolling();else if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}
+    if(view==="system")requestMonitor();
+    if(view==="media")startMediaPolling();else if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}
   }
   $$("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
