@@ -101,3 +101,6 @@
   .media-panel{padding:10px}
   .mobile-nav{height:42px}
 }
+
+/* Installed apps launcher */
+.apps-status{font-size:11px;color:#8fa1bd;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:#111a2a}.apps-grid{margin-bottom:20px}.apps-grid .macro-card{min-height:118px;overflow-wrap:anywhere}.apps-grid .macro-card b{line-height:1.35}@media(max-width:850px){.mobile-nav{grid-template-columns:repeat(6,1fr)}.apps-grid .macro-card{min-height:112px}}
