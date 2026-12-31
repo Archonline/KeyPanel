@@ -193,3 +193,9 @@ body.maximized .surface-macros{gap:10px}
  body.maximized .numpad{grid-template-rows:repeat(5,minmax(54px,1fr))}
  body.maximized .monitor-grid{grid-template-columns:1fr 1fr}
 }
+
+.macro-order-controls{display:none;position:absolute;right:9px;top:9px;z-index:2;gap:7px}
+.macro-grid.editing .macro-order-controls{display:flex}
+.macro-order-controls span{display:grid;place-items:center;width:29px;height:29px;border:1px solid #52769a;border-radius:9px;background:#0b1728eF;color:#a9ddff;font-size:12px;touch-action:manipulation}
+.macro-grid.editing .macro-card{padding-right:48px;outline:1px dashed #3b9bda}
+.macro-grid.editing .macro-card:active{transform:scale(.98)}
