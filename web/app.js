@@ -9,6 +9,7 @@
   const pages = {
     deck:["Macro Deck","Your most-used actions, one touch away."],
     media:["Media Center","Playback and audio controls for your PC."],
+    apps:["Installed Apps","Launch applications installed on your Windows PC."],
     numpad:["Virtual Numpad","Send precise keystrokes to your Windows desktop."],
     mouse:["Mouse Control","A touch surface for cursor movement and clicks."],
     system:["System Monitor","A live view of your connected Windows device."]
@@ -33,15 +34,18 @@
     socket.onopen=()=>socket.send(JSON.stringify({type:"auth",pin}));
     socket.onmessage=(event)=>{
       let msg;try{msg=JSON.parse(event.data)}catch{return}
-      if(msg.type==="auth.ok"){setConnected(true,host);$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";notify("KeyPanel connected to "+host);requestMonitor()}
+      if(msg.type==="auth.ok"){setConnected(true,host);$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";notify("KeyPanel connected to "+host);requestMonitor();requestApps()}
       else if(msg.type==="auth.error"){setConnected(false);$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");socket.close()}
       else if(msg.type==="monitor")updateMonitor(msg);
+      else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="error")notify(msg.message||"Command failed.");
     };
     socket.onerror=()=>{$("#modal-note").textContent="Could not reach the companion. Check the IP, firewall and network.";setConnected(false)};
     socket.onclose=()=>{setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection closed. Check that KeyPanel Companion is running."};
   }
   function requestMonitor(){send({type:"monitor.get"})}
+  function requestApps(){if(send({type:"app.list"}))$("#apps-status").textContent="Scanning Start Menu shortcuts…";}
+  function renderApps(apps){const grid=$("#apps-grid");grid.replaceChildren();apps.forEach((app,i)=>{const card=document.createElement("button");card.className="macro-card "+["blue","violet","cyan","amber","pink","green"][i%6];card.type="button";const icon=document.createElement("span");icon.className="tile-icon";icon.textContent="▣";const title=document.createElement("b");title.textContent=app.name;const hint=document.createElement("small");hint.textContent="Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>send({type:"app.open",id:app.id}));grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. Tap an app to open it on your PC.":"No Start Menu shortcuts were found on this PC."; }
   function updateMonitor(m){
     const cpu=Number.isFinite(m.cpu)?Math.max(0,Math.min(100,m.cpu)):0;
     const ram=m.ramTotalMb?Math.round(m.ramUsedMb/m.ramTotalMb*100):0;
@@ -92,6 +96,7 @@
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>wheel.addEventListener(ev,()=>wheelY=null));
   pad.addEventListener("wheel",e=>{e.preventDefault();scrollBy(e.deltaY)}, {passive:false});
   $("#refresh-monitor").addEventListener("click",requestMonitor);
+  $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
   if(settings.host&&settings.pin){$("#modal-note").textContent="Saved PC details are ready. Tap Connect to pair.";$("#settings-modal").classList.add("open")}
   if("serviceWorker" in navigator && location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
