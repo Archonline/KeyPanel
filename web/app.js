@@ -87,7 +87,7 @@
   function saveOrder(){localStorage.setItem("keypanel-web-order",JSON.stringify($$(".macro-card").map(c=>c.outerHTML)))}
   // Restore a saved tile order by matching the stable action/app/media attributes.
   try{const order=JSON.parse(localStorage.getItem("keypanel-web-order")||"null");if(order){const keys=order.map(html=>{const t=document.createElement("div");t.innerHTML=html;const c=t.firstElementChild;return c&&[c.dataset.action,c.dataset.app,c.dataset.media].join("|")});keys.forEach(k=>{const card=$$(".macro-card").find(c=>[c.dataset.action,c.dataset.app,c.dataset.media].join("|")===k);if(card)$("#macro-grid").append(card)})}}catch{}
-  $("#macro-grid").addEventListener("click",e=>{const card=e.target.closest(".macro-card");if(!card||editMode)return;const type=card.dataset.action;if(type==="media")send({type:"media",action:card.dataset.media});else if(type==="app.launch")send({type,app:card.dataset.app});else send({type})});
+  // Macro cards are rendered with their own action handlers by renderMacros().
   $$("[data-media]").forEach(b=>b.addEventListener("click",()=>send({type:"media",action:b.dataset.media})));
   $$("#numpad [data-key]").forEach(b=>b.addEventListener("click",()=>send({type:"key.tap",key:b.dataset.key})));
   $$("[data-click]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.click",button:b.dataset.click})));
