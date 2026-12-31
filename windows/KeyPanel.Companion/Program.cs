@@ -573,34 +573,57 @@ static class Native {
 
     public static object[] PeripheralBatteries()
     {
-        // WMI RemainingCapacity is a capacity value, not a percentage.
-        // Calculate a percentage only when Windows also exposes full-charge capacity.
-        var found=new List<object>();
+        // Report only battery percentages that Windows exposes with a matching full-charge capacity.
+        var found = new List<object>();
         try
         {
-            var full=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
-            using(var search=new ManagementObjectSearcher(@"root\\wmi","SELECT InstanceName,FullChargedCapacity FROM BatteryFullChargedCapacity"))
-            using(var rows=search.Get())
-                foreach(ManagementObject row in rows)
+            var deviceNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            using (var devices = new ManagementObjectSearcher("SELECT Name, DeviceID FROM Win32_PnPEntity"))
+            using (var rows = devices.Get())
+                foreach (ManagementObject row in rows)
                 {
-                    var id=row["InstanceName"]?.ToString()??"";
-                    if(double.TryParse(row["FullChargedCapacity"]?.ToString(),out var capacity)&&capacity>0) full[id]=capacity;
+                    var id = row["DeviceID"]?.ToString() ?? "";
+                    var name = row["Name"]?.ToString() ?? "";
+                    if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name))
+                        deviceNames[id] = name;
                 }
-            using(var search=new ManagementObjectSearcher(@"root\\wmi","SELECT InstanceName,RemainingCapacity FROM BatteryStatus"))
-            using(var rows=search.Get())
-                foreach(ManagementObject row in rows)
+
+            var full = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            using (var search = new ManagementObjectSearcher(@"root\\wmi", "SELECT InstanceName,FullChargedCapacity FROM BatteryFullChargedCapacity"))
+            using (var rows = search.Get())
+                foreach (ManagementObject row in rows)
                 {
-                    var id=row["InstanceName"]?.ToString()??"";
-                    if(!id.Contains("BTH",StringComparison.OrdinalIgnoreCase) && !id.Contains("Bluetooth",StringComparison.OrdinalIgnoreCase)) continue;
-                    if(!double.TryParse(row["RemainingCapacity"]?.ToString(),out var remaining)) continue;
-                    var match=full.FirstOrDefault(x=>id.StartsWith(x.Key,StringComparison.OrdinalIgnoreCase)||x.Key.StartsWith(id,StringComparison.OrdinalIgnoreCase));
-                    if(string.IsNullOrEmpty(match.Key)||match.Value<=0) continue;
-                    var percent=(int)Math.Clamp(Math.Round(remaining/match.Value*100),0,100);
-                    found.Add(new { name=id,levelPercent=percent,source="Windows Bluetooth battery endpoint" });
+                    var id = row["InstanceName"]?.ToString() ?? "";
+                    if (double.TryParse(row["FullChargedCapacity"]?.ToString(), out var capacity) && capacity > 0)
+                        full[id] = capacity;
                 }
-        } catch {}
+
+            using (var search = new ManagementObjectSearcher(@"root\\wmi", "SELECT InstanceName,RemainingCapacity FROM BatteryStatus"))
+            using (var rows = search.Get())
+                foreach (ManagementObject row in rows)
+                {
+                    var id = row["InstanceName"]?.ToString() ?? "";
+                    if (!double.TryParse(row["RemainingCapacity"]?.ToString(), out var remaining)) continue;
+                    var match = full.FirstOrDefault(x => id.StartsWith(x.Key, StringComparison.OrdinalIgnoreCase) || x.Key.StartsWith(id, StringComparison.OrdinalIgnoreCase));
+                    if (string.IsNullOrEmpty(match.Key) || match.Value <= 0) continue;
+
+                    var device = deviceNames.FirstOrDefault(x => id.Contains(x.Key, StringComparison.OrdinalIgnoreCase) || x.Key.Contains(id, StringComparison.OrdinalIgnoreCase));
+                    var name = string.IsNullOrWhiteSpace(device.Value) ? id : device.Value;
+                    var peripheral = id.Contains("BTH", StringComparison.OrdinalIgnoreCase) ||
+                                     id.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase) ||
+                                     id.Contains("HID", StringComparison.OrdinalIgnoreCase) ||
+                                     id.Contains("USB", StringComparison.OrdinalIgnoreCase) ||
+                                     !string.IsNullOrWhiteSpace(device.Value);
+                    if (!peripheral) continue;
+
+                    var percent = (int)Math.Clamp(Math.Round(remaining / match.Value * 100), 0, 100);
+                    found.Add(new { id, name, levelPercent = percent, source = "Windows battery endpoint" });
+                }
+        }
+        catch { }
         return found.ToArray();
     }
+
     public static double? Cpu() { if (!GetSystemTimes(out var i,out var k,out var u)) return null; var idle=i.Value; var total=k.Value+u.Value; var dTotal=total-lastTotal; var dIdle=idle-lastIdle; lastTotal=total; lastIdle=idle; return dTotal==0?null:Math.Round(100.0*(dTotal-dIdle)/dTotal,1); }
     static void KeyEvent(ushort vk,bool up=false) { var x=new INPUT { type=1, U=new InputUnion { ki=new KEYBDINPUT { wVk=vk,dwFlags=up?2u:0u } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
     public static bool Key(string key) { ushort vk=key.ToUpperInvariant() switch { "ENTER"=>0x0D,"BACKSPACE"=>0x08,"TAB"=>0x09,"ESC"=>0x1B,"SPACE"=>0x20,"UP"=>0x26,"DOWN"=>0x28,"LEFT"=>0x25,"RIGHT"=>0x27,"NUMLOCK"=>0x90,"+"=>0xBB,"-"=>0xBD,"*"=>0x6A,"/"=>0x6F,"."=>0x6E, _ when key.Length==1 && char.IsAsciiLetterOrDigit(key[0]) => (ushort)char.ToUpperInvariant(key[0]), _=> (ushort)0 }; if(vk==0)return false; KeyEvent(vk); KeyEvent(vk,true); return true; }
