@@ -1,0 +1,39 @@
+name: KeyPanel Windows Companion
+
+on:
+  push:
+    branches:
+      - feature/keypanel-web-app
+    paths:
+      - "windows/**"
+      - "web/**"
+      - ".github/workflows/windows-companion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish self-contained Windows companion
+        run: dotnet publish .\windows\KeyPanel.Companion\KeyPanel.Companion.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+
+      - name: Upload companion
+        uses: actions/upload-artifact@v4
+        with:
+          name: keypanel-windows-companion
+          path: |
+            publish/KeyPanel.Companion.exe
+            windows/KeyPanel.Companion/Install-KeyPanel-Receiver.ps1
+          if-no-files-found: error
+          retention-days: 14
