@@ -9,8 +9,10 @@ using System.Diagnostics;
 internal static class Program
 {
     private const int Port = 8765;
+    private const int WebPort = 8080;
     private static string _pin = "";
     private static HttpListener? _listener;
+    private static HttpListener? _webListener;
     private static NotifyIcon? _tray;
     private static ToolStripMenuItem? _statusItem;
     private static CancellationTokenSource _shutdown = new();
@@ -23,6 +25,8 @@ internal static class Program
         if (string.IsNullOrWhiteSpace(_pin)) _pin = Random.Shared.Next(100000, 999999).ToString();
 
         var menu = new ContextMenuStrip();
+        var dashboard = new ToolStripMenuItem("Open Companion dashboard", null, (_, _) => ShowDashboard());
+        var openWeb = new ToolStripMenuItem("Open KeyPanel Web App", null, (_, _) => OpenWebApp());
         _statusItem = new ToolStripMenuItem("Status: Starting…") { Enabled = false };
         var showPin = new ToolStripMenuItem("Show pairing PIN", null, (_, _) => ShowPin());
         var copyPin = new ToolStripMenuItem("Copy pairing PIN", null, (_, _) => { Clipboard.SetText(_pin); _tray!.ShowBalloonTip(1800, "KeyPanel", "Pairing PIN copied.", ToolTipIcon.Info); });
@@ -35,7 +39,7 @@ internal static class Program
         var notepad = new ToolStripMenuItem("Open Notepad", null, (_, _) => Native.Launch("notepad.exe"));
         var calculator = new ToolStripMenuItem("Open Calculator", null, (_, _) => Native.Launch("calc.exe"));
         var exit = new ToolStripMenuItem("Exit KeyPanel Companion", null, (_, _) => ExitApp());
-        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
+        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, openWeb, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
 
         _tray = new NotifyIcon
         {
@@ -47,6 +51,7 @@ internal static class Program
         _tray.DoubleClick += (_, _) => ShowPin();
         Application.ApplicationExit += (_, _) => StopReceiver();
         StartReceiver();
+        StartWebHost();
         Application.Run();
     }
 
@@ -84,6 +89,64 @@ internal static class Program
         form.Controls.AddRange(new Control[] { title, heading, subtitle, statusCard, pinCard, tools, footer });
         form.FormClosed += (_, _) => { _dashboard = null; _dashboardStatus = null; _dashboardPin = null; };
         form.Show();
+    }
+
+    private static void OpenWebApp() => Process.Start(new ProcessStartInfo($"http://localhost:{WebPort}/") { UseShellExecute = true });
+
+    private static void StartWebHost()
+    {
+        try
+        {
+            _webListener = new HttpListener();
+            _webListener.Prefixes.Add($"http://+:{WebPort}/");
+            _webListener.Start();
+            _ = WebAcceptLoop();
+            _tray?.ShowBalloonTip(2200, "KeyPanel Web", $"Web app is available at http://localhost:{WebPort}/ and on your local network.", ToolTipIcon.Info);
+        }
+        catch (Exception ex)
+        {
+            _webListener?.Close();
+            _webListener = null;
+            MessageBox.Show("The KeyPanel Web host could not start." + Environment.NewLine + Environment.NewLine + ex.Message + Environment.NewLine + Environment.NewLine + "Run Install-KeyPanel-Receiver.ps1 as administrator to configure ports 8765 and 8080, then restart the companion.", "KeyPanel Web host", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private static async Task WebAcceptLoop()
+    {
+        while (_webListener?.IsListening == true && !_shutdown.IsCancellationRequested)
+        {
+            try
+            {
+                var context = await _webListener.GetContextAsync();
+                _ = Task.Run(() => ServeWebFile(context));
+            }
+            catch (HttpListenerException) { break; }
+            catch (ObjectDisposedException) { break; }
+        }
+    }
+
+    private static void ServeWebFile(HttpListenerContext context)
+    {
+        try
+        {
+            var path = Uri.UnescapeDataString(context.Request.Url?.AbsolutePath ?? "/").TrimStart('/');
+            if (string.IsNullOrWhiteSpace(path)) path = "index.html";
+            if (path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.StartsWith("/", StringComparison.Ordinal))
+            { context.Response.StatusCode = 400; context.Response.Close(); return; }
+            var resourceName = "KeyPanel.Web." + path.Replace('/', '.');
+            using var stream = typeof(Program).Assembly.GetManifestResourceStream(resourceName);
+            if (stream is null) { context.Response.StatusCode = 404; context.Response.Close(); return; }
+            using var output = new MemoryStream();
+            stream.CopyTo(output);
+            var bytes = output.ToArray();
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            context.Response.ContentType = ext switch { ".html" => "text/html; charset=utf-8", ".css" => "text/css; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".json" or ".webmanifest" => "application/manifest+json", ".svg" => "image/svg+xml", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".ico" => "image/x-icon", _ => "application/octet-stream" };
+            context.Response.Headers["Cache-Control"] = "no-cache";
+            context.Response.ContentLength64 = bytes.Length;
+            context.Response.OutputStream.Write(bytes, 0, bytes.Length);
+            context.Response.Close();
+        }
+        catch { try { context.Response.Abort(); } catch { } }
     }
 
     private static void ShowPin() => MessageBox.Show(
@@ -234,6 +297,7 @@ internal static class Program
     {
         _shutdown.Cancel();
         try { _listener?.Stop(); _listener?.Close(); } catch { }
+        try { _webListener?.Stop(); _webListener?.Close(); } catch { }
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
     }
 }
