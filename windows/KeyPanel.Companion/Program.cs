@@ -416,9 +416,9 @@ internal static class Program
                         if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Unsupported key" }); continue; }
                         await Send(socket, new { type = "ok" });
                     }
-                    else if (type == "mouse.move") { Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32()); await Send(socket, new { type = "ok" }); }
+                    else if (type == "mouse.move") { Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32()); }
                     else if (type == "mouse.click") { Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left"); await Send(socket, new { type = "ok" }); }
-                    else if (type == "mouse.scroll") { Native.Scroll(root.GetProperty("delta").GetInt32()); await Send(socket, new { type = "ok" }); }
+                    else if (type == "mouse.scroll") { Native.Scroll(root.GetProperty("delta").GetInt32()); }
                     else if (type == "media.get")
                     {
                         await Send(socket, await GetMediaState());
