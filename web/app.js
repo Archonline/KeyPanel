@@ -144,10 +144,18 @@
   $$("[data-click]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.click",button:b.dataset.click})));
   $$("[data-scroll]").forEach(b=>b.addEventListener("click",()=>send({type:"mouse.scroll",delta:Number(b.dataset.scroll)})));
   const pad=$("#trackpad");
-  pad.addEventListener("pointerdown",e=>{if(e.button!==0)return;pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;pad.setPointerCapture(e.pointerId)});
-  pad.addEventListener("pointermove",e=>{if(!lastPointer)return;const rawX=e.clientX-lastPointer.x,rawY=e.clientY-lastPointer.y;if(Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>7)pointerMoved=true;const dx=Math.round(rawX*1.5),dy=Math.round(rawY*1.5);lastPointer={x:e.clientX,y:e.clientY};if(dx||dy)send({type:"mouse.move",dx,dy})});
-  pad.addEventListener("pointerup",()=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});lastPointer=null;pointerStart=null});
-  ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,()=>{lastPointer=null;pointerStart=null}));
+  const speedControl=$("#mouse-sensitivity");
+  let mouseSensitivity=Number(localStorage.getItem("keypanel-mouse-sensitivity")||"3.5");
+  if(speedControl){speedControl.value=String(mouseSensitivity);speedControl.addEventListener("change",()=>{mouseSensitivity=Number(speedControl.value)||3.5;localStorage.setItem("keypanel-mouse-sensitivity",String(mouseSensitivity))})}
+  let pendingMouseX=0,pendingMouseY=0,mouseFlushQueued=false;
+  function flushMouseMove(){mouseFlushQueued=false;if(!pendingMouseX&&!pendingMouseY)return;const dx=pendingMouseX,dy=pendingMouseY;pendingMouseX=0;pendingMouseY=0;send({type:"mouse.move",dx,dy})}
+  function queueMouseMove(dx,dy){pendingMouseX+=dx;pendingMouseY+=dy;if(!mouseFlushQueued){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove)}}
+  function clearTrackpad(){lastPointer=null;pointerStart=null;pendingMouseX=0;pendingMouseY=0;mouseFlushQueued=false}
+  pad.addEventListener("contextmenu",e=>e.preventDefault());
+  pad.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;try{pad.setPointerCapture(e.pointerId)}catch{}});
+  pad.addEventListener("pointermove",e=>{if(!lastPointer||!pointerStart)return;e.preventDefault();const rawX=e.clientX-lastPointer.x,rawY=e.clientY-lastPointer.y;const distance=Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y);if(distance>6)pointerMoved=true;lastPointer={x:e.clientX,y:e.clientY};if(rawX||rawY){const gain=mouseSensitivity*(1+Math.min(1.5,Math.hypot(rawX,rawY)/18)*0.35);queueMouseMove(Math.round(rawX*gain),Math.round(rawY*gain))}});
+  pad.addEventListener("pointerup",e=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove();clearTrackpad();try{if(pad.hasPointerCapture(e.pointerId))pad.releasePointerCapture(e.pointerId)}catch{}});
+  ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,clearTrackpad));
   const wheel=$("#scroll-wheel");
   const scrollBy=delta=>send({type:"mouse.scroll",delta:Math.max(-600,Math.min(600,Math.round(delta)))});
   wheel.addEventListener("wheel",e=>{e.preventDefault();scrollBy(e.deltaY)}, {passive:false});
