@@ -255,6 +255,12 @@ internal static class Program
                         if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok" });
                     }
+                    else if (type == "hotkey")
+                    {
+                        var combo = root.TryGetProperty("combo", out var comboValue) ? comboValue.GetString() ?? "" : "";
+                        if (combo.Length > 64 || !Native.Hotkey(combo)) { await Send(socket, new { type = "error", message = "Unsupported keyboard shortcut" }); continue; }
+                        await Send(socket, new { type = "ok" });
+                    }
                     else if (type == "app.list")
                     {
                         var apps = GetInstalledShortcuts();
@@ -380,6 +386,25 @@ static class Native {
     public static double? Cpu() { if (!GetSystemTimes(out var i,out var k,out var u)) return null; var idle=i.Value; var total=k.Value+u.Value; var dTotal=total-lastTotal; var dIdle=idle-lastIdle; lastTotal=total; lastIdle=idle; return dTotal==0?null:Math.Round(100.0*(dTotal-dIdle)/dTotal,1); }
     static void KeyEvent(ushort vk,bool up=false) { var x=new INPUT { type=1, U=new InputUnion { ki=new KEYBDINPUT { wVk=vk,dwFlags=up?2u:0u } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
     public static bool Key(string key) { ushort vk=key.ToUpperInvariant() switch { "ENTER"=>0x0D,"BACKSPACE"=>0x08,"TAB"=>0x09,"ESC"=>0x1B,"SPACE"=>0x20,"UP"=>0x26,"DOWN"=>0x28,"LEFT"=>0x25,"RIGHT"=>0x27,"NUMLOCK"=>0x90,"+"=>0xBB,"-"=>0xBD,"*"=>0x6A,"/"=>0x6F,"."=>0x6E, _ when key.Length==1 && char.IsAsciiLetterOrDigit(key[0]) => (ushort)char.ToUpperInvariant(key[0]), _=> (ushort)0 }; if(vk==0)return false; KeyEvent(vk); KeyEvent(vk,true); return true; }
+    public static bool Hotkey(string combo)
+    {
+        var parts = combo.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || parts.Length > 5) return false;
+        var modifiers = new List<ushort>();
+        foreach (var part in parts.Take(parts.Length - 1))
+        {
+            ushort mod = part.ToLowerInvariant() switch { "ctrl" or "control" => 0x11, "shift" => 0x10, "alt" => 0x12, "win" or "windows" => 0x5B, _ => 0 };
+            if (mod == 0 || modifiers.Contains(mod)) return false;
+            modifiers.Add(mod);
+        }
+        var name = parts[^1].ToUpperInvariant();
+        ushort key = name switch { "ENTER" => 0x0D, "ESC" or "ESCAPE" => 0x1B, "SPACE" => 0x20, "TAB" => 0x09, "DELETE" or "DEL" => 0x2E, "HOME" => 0x24, "END" => 0x23, "UP" => 0x26, "DOWN" => 0x28, "LEFT" => 0x25, "RIGHT" => 0x27, "F1" => 0x70, "F2" => 0x71, "F3" => 0x72, "F4" => 0x73, "F5" => 0x74, "F6" => 0x75, "F7" => 0x76, "F8" => 0x77, "F9" => 0x78, "F10" => 0x79, "F11" => 0x7A, "F12" => 0x7B, _ when name.Length == 1 && char.IsAsciiLetterOrDigit(name[0]) => (ushort)char.ToUpperInvariant(name[0]), _ => 0 };
+        if (key == 0) return false;
+        foreach (var mod in modifiers) KeyEvent(mod);
+        KeyEvent(key); KeyEvent(key, true);
+        foreach (var mod in modifiers.AsEnumerable().Reverse()) KeyEvent(mod, true);
+        return true;
+    }
     public static void Media(int vk) { KeyEvent((ushort)vk); KeyEvent((ushort)vk,true); }
     public static void Move(int dx,int dy) { GetCursorPos(out var p); SetCursorPos(Math.Clamp(p.X+dx,-10000,10000),Math.Clamp(p.Y+dy,-10000,10000)); }
     static void Mouse(uint flag,int data=0) { var x=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dwFlags=flag,mouseData=(uint)data } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
