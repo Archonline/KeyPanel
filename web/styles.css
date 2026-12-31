@@ -199,3 +199,19 @@ body.maximized .surface-macros{gap:10px}
 .macro-order-controls span{display:grid;place-items:center;width:29px;height:29px;border:1px solid #52769a;border-radius:9px;background:#0b1728eF;color:#a9ddff;font-size:12px;touch-action:manipulation}
 .macro-grid.editing .macro-card{padding-right:48px;outline:1px dashed #3b9bda}
 .macro-grid.editing .macro-card:active{transform:scale(.98)}
+
+/* Now-playing metadata and Winamp-inspired playback visualizer. */
+.album-art{position:relative;overflow:hidden}
+.album-art .album-note{position:relative;z-index:1}
+.album-art .equalizer{position:absolute;left:18%;right:18%;bottom:15%;height:34%;display:flex;align-items:flex-end;justify-content:center;gap:6%;opacity:0;transition:opacity .2s}
+.album-art .equalizer i{display:block;width:12%;height:25%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#9be7ff,#368bff 55%,#7855e8);box-shadow:0 0 12px #4bb9ff99;transform-origin:bottom;animation:winamp-bars .72s ease-in-out infinite alternate}
+.album-art .equalizer i:nth-child(2){animation-duration:.48s;animation-delay:-.2s}
+.album-art .equalizer i:nth-child(3){animation-duration:.9s;animation-delay:-.5s}
+.album-art .equalizer i:nth-child(4){animation-duration:.58s;animation-delay:-.1s}
+.album-art .equalizer i:nth-child(5){animation-duration:.82s;animation-delay:-.35s}
+.album-art.is-playing .equalizer{opacity:1}
+.album-art.is-playing .album-note{opacity:.22}
+.album-art.is-paused .equalizer{opacity:.12}
+.track-info .track-album{font-size:10px;color:#7389a9;margin-top:5px}
+@keyframes winamp-bars{from{height:12%}to{height:100%}}
+@media(prefers-reduced-motion:reduce){.album-art .equalizer i{animation:none;height:38%}}
