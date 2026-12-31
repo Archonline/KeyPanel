@@ -109,3 +109,30 @@
 
 /* Expanded live system monitor telemetry */
 .metric-triple,.network-tiles,.battery-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}.metric-triple span,.network-tiles>div,.battery-tiles>div{display:block;padding:10px;border:1px solid #263650;border-radius:10px;background:#0c1524;color:#788ba8;font-size:9px;letter-spacing:.7px}.metric-triple b,.battery-tiles strong{display:block;color:#dceaff;font-size:12px;letter-spacing:0;margin-top:6px}.network-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.network-tiles b,.battery-tiles b{color:#c8d8ef;font-size:11px}.network-tiles p{margin:7px 0 0;font-size:10px}.network-tiles strong{color:#7fd3ff}.battery-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.battery-tiles strong{font-size:16px}@media(max-width:390px){.metric-triple{gap:5px}.metric-triple span{padding:7px;font-size:8px}.metric-triple b{font-size:10px}.network-tiles,.battery-tiles{gap:6px}}
+
+/* Immersive phone workspace and editable control surfaces */
+.section-actions{display:flex;gap:8px;align-items:center}
+body.maximized .topbar,body.maximized .welcome-row,body.maximized .footer{display:none!important}
+body.maximized .content{width:100%;max-width:none;padding:12px 14px 70px}
+body.maximized .section-heading p,body.maximized .mouse-hint,body.maximized .command-log,body.maximized .bottom-grid,body.maximized .eyebrow{display:none!important}
+body.maximized .view.active{min-height:calc(100dvh - 76px)}
+body.maximized .mobile-nav{opacity:.22;transition:opacity .2s}
+body.maximized .mobile-nav:active{opacity:1}
+.surface-macros-head{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;color:#a9bad3;font-size:11px}
+.surface-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.surface-macro{min-height:58px;border:1px solid #2a3a56;border-radius:11px;background:#121d30;color:#dceaff;display:flex;align-items:center;gap:8px;padding:9px;text-align:left}
+.surface-macro span{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#24334b;color:var(--accent);font-size:17px;flex-shrink:0}
+.surface-macro b{font-size:10px;overflow-wrap:anywhere}
+.surface-empty{grid-column:1/-1;color:#71829e;font-size:10px;padding:8px}
+#apps-grid .macro-card[draggable=true]{cursor:grab;outline:1px dashed #3b9bda}
+.standby-screen{overflow:hidden;gap:8px;text-align:center}
+.standby-date{font-size:clamp(13px,2.5vw,21px);color:#a8bad4;z-index:1}
+.standby-system{font-size:12px;color:#8aa4c7;z-index:1;margin-top:16px}
+.standby-hint{position:absolute;bottom:30px;color:#7185a3;font-size:9px;letter-spacing:2px}
+.standby-screen button{right:18px;top:18px;bottom:auto;width:38px;height:38px;border-radius:50%;font-size:23px}
+.standby-screen.mode-ambient{background:radial-gradient(circle at 20% 30%,#174f72,#18204d 35%,#070b18 75%);animation:standby-drift 12s ease-in-out infinite alternate}
+.standby-screen.mode-ambient:before{content:"";position:absolute;width:70vw;height:70vw;border-radius:50%;background:radial-gradient(circle,#5c42ba55,transparent 65%);filter:blur(10px);animation:standby-orbit 16s linear infinite}
+.standby-screen.mode-system .standby-clock{font-size:clamp(38px,8vw,76px)}
+@keyframes standby-drift{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(45deg)}}
+@keyframes standby-orbit{from{transform:translate(-30vw,-10vh)}to{transform:translate(30vw,10vh)}}
+@media(max-width:850px){.surface-macros{grid-template-columns:repeat(3,minmax(0,1fr))}.section-actions button{padding:8px}}
