@@ -20,9 +20,47 @@ internal static class Program
     private static CancellationTokenSource _shutdown = new();
     private static readonly Dictionary<string, string> _installedShortcuts = new(StringComparer.Ordinal);
 
+    private const string SetupRegistryPath = @"SOFTWARE\\Archonline\\KeyPanel";
+    private const string SetupRegistryValue = "NetworkSetupVersion";
+    private const int SetupVersion = 1;
+
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Contains("--configure-network", StringComparer.OrdinalIgnoreCase))
+        {
+            ConfigureNetworkAndRelaunch();
+            return;
+        }
+
+        if (!IsNetworkSetupComplete())
+        {
+            try
+            {
+                var executable = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(executable))
+                    throw new InvalidOperationException("Could not locate the KeyPanel Companion executable.");
+
+                var elevated = new ProcessStartInfo(executable)
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WorkingDirectory = AppContext.BaseDirectory
+                };
+                elevated.ArgumentList.Add("--configure-network");
+                Process.Start(elevated);
+                return;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "KeyPanel needs one-time administrator permission to configure its local network access (TCP ports 8080 and 8765).\\r\\n\\r\\n" +
+                    ex.Message + "\\r\\n\\r\\nKeyPanel will close without changing your firewall settings.",
+                    "KeyPanel network setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+        }
+
         ApplicationConfiguration.Initialize();
         _pin = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
         if (string.IsNullOrWhiteSpace(_pin)) _pin = Random.Shared.Next(100000, 999999).ToString();
@@ -58,6 +96,88 @@ internal static class Program
         Application.Run();
     }
 
+
+    private static bool IsNetworkSetupComplete()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(SetupRegistryPath);
+            return Convert.ToInt32(key?.GetValue(SetupRegistryValue, 0)) >= SetupVersion;
+        }
+        catch { return false; }
+    }
+
+    private static void ConfigureNetworkAndRelaunch()
+    {
+        try
+        {
+            ConfigureUrlReservation($"http://+:{Port}/keypanel/");
+            ConfigureUrlReservation($"http://+:{WebPort}/");
+
+            RunElevatedCommand("powershell.exe",
+                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command " +
+                "\"$ErrorActionPreference='Stop'; " +
+                "$rules=@(@{Name='KeyPanel Companion TCP 8765';Port=8765},@{Name='KeyPanel Web Host TCP 8080';Port=8080}); " +
+                "foreach($r in $rules){$existing=Get-NetFirewallRule -DisplayName $r.Name -ErrorAction SilentlyContinue; " +
+                "if($null -eq $existing){New-NetFirewallRule -DisplayName $r.Name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $r.Port -Profile Private -ErrorAction Stop | Out-Null} " +
+                "else{Set-NetFirewallRule -DisplayName $r.Name -Enabled True -Direction Inbound -Action Allow -Profile Private -ErrorAction Stop | Out-Null}}\"");
+
+            using (var key = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(SetupRegistryPath))
+                key.SetValue(SetupRegistryValue, SetupVersion, Microsoft.Win32.RegistryValueKind.DWord);
+
+            var executable = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(executable))
+                Process.Start(new ProcessStartInfo(executable) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+
+            MessageBox.Show(
+                "KeyPanel network access is configured. The companion has been started.\\r\\n\\r\\n" +
+                "Web app: http://<your-PC-IP>:8080\\r\\nPhone control: TCP 8765\\r\\n\\r\\n" +
+                "Firewall access is limited to Private network profiles.",
+                "KeyPanel setup complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "KeyPanel could not finish its one-time network setup.\\r\\n\\r\\n" + ex.Message +
+                "\\r\\n\\r\\nNo setup-complete marker was written. You can run KeyPanel again to retry.",
+                "KeyPanel setup failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static void ConfigureUrlReservation(string prefix)
+    {
+        var output = RunCommand("netsh.exe", $"http show urlacl url={prefix}", out var exitCode);
+        if (exitCode == 0 && output.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        RunElevatedCommand("netsh.exe", $"http add urlacl url={prefix} sddl=D:(A;;GX;;;BU)");
+    }
+
+    private static string RunElevatedCommand(string fileName, string arguments)
+    {
+        var output = RunCommand(fileName, arguments, out var exitCode);
+        if (exitCode != 0)
+            throw new InvalidOperationException($"{fileName} failed (exit code {exitCode}): {output}");
+        return output;
+    }
+
+    private static string RunCommand(string fileName, string arguments, out int exitCode)
+    {
+        using var process = Process.Start(new ProcessStartInfo(fileName, arguments)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = AppContext.BaseDirectory
+        }) ?? throw new InvalidOperationException($"Could not start {fileName}.");
+
+        var stdout = process.StandardOutput.ReadToEnd();
+        var stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        exitCode = process.ExitCode;
+        return (stdout + Environment.NewLine + stderr).Trim();
+    }
 
     private static Form? _dashboard;
     private static Label? _dashboardStatus;
