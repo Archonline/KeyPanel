@@ -3,7 +3,7 @@
   const $$ = (s) => [...document.querySelectorAll(s)];
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false;
   const settings = JSON.parse(localStorage.getItem("keypanel-web-settings") || "{}");
-  $("#pc-address").value = settings.host || "";
+  $("#pc-address").value = settings.host || window.location.hostname;
   $("#pc-pin").value = settings.pin || "";
   $("#pc-port").value = settings.port || "8765";
   const pages = {
