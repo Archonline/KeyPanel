@@ -35,7 +35,7 @@
     socket.send(JSON.stringify(data));return true;
   }
   function stopKeepAlive(){if(keepAliveTimer){clearInterval(keepAliveTimer);keepAliveTimer=null}}
-  function startKeepAlive(){stopKeepAlive();keepAliveTimer=setInterval(()=>{if(document.visibilityState==="visible"&&paired)send({type:"monitor.get"})},20000)}
+  function startKeepAlive(){stopKeepAlive();keepAliveTimer=setInterval(()=>{if(document.visibilityState==="visible"&&paired)send({type:"ping"})},20000)}
   function scheduleReconnect(){
     if(manualDisconnect||!connectionConfig||reconnectTimer)return;
     const delay=Math.min(30000,1000*Math.pow(2,Math.min(reconnectAttempts++,5)));
@@ -69,7 +69,7 @@
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
     $("#modal-note").textContent="Connecting to "+host+"…";openSocket(false);
   }
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&connectionConfig&&!paired){if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}openSocket(true)}else if(document.visibilityState==="visible"&&paired)send({type:"monitor.get"})});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&connectionConfig&&!paired){if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}openSocket(true)}else if(document.visibilityState==="visible"&&paired)send({type:"ping"})});
   function requestMonitor(){send({type:"monitor.get"})}
   function requestApps(){if(send({type:"app.list"}))$("#apps-status").textContent="Scanning Start Menu shortcuts…";}
   function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||"▣";const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":""):"No Start Menu shortcuts were found on this PC.";}
