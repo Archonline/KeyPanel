@@ -10,7 +10,7 @@ try {
         exit
     }
 
-    $prefixes = @("http://+:8765/keypanel/", "http://localhost:18080/", "http://127.0.0.1:18080/")
+    $prefixes = @("http://+:8765/keypanel/", "http://+:18080/")
     foreach ($prefix in $prefixes) {
         $listing = (& netsh.exe http show urlacl 2>&1 | Out-String)
         if ($listing -match [regex]::Escape($prefix)) { continue }
@@ -21,15 +21,17 @@ try {
         }
     }
 
-    $ruleName = "KeyPanel Companion TCP 8765"
-    $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
-    if ($null -eq $rule) {
-        New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private | Out-Null
-    } else {
-        Set-NetFirewallRule -DisplayName $ruleName -Enabled True -Direction Inbound -Action Allow -Profile Private | Out-Null
+    foreach ($port in @(8765, 18080)) {
+        $ruleName = "KeyPanel Companion TCP $port"
+        $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
+        if ($null -eq $rule) {
+            New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Private -RemoteAddress LocalSubnet | Out-Null
+        } else {
+            Set-NetFirewallRule -DisplayName $ruleName -Enabled True -Direction Inbound -Action Allow -Profile Private -RemoteAddress LocalSubnet | Out-Null
+        }
     }
-    Write-Host "SUCCESS: KeyPanel Web App (localhost:18080) and WebSocket receiver (TCP 8765) are configured." -ForegroundColor Green
-    Write-Host "On the phone, use the Windows PC IPv4 address. Do NOT enter localhost."
+    Write-Host "SUCCESS: KeyPanel Web App (TCP 18080) and authenticated receiver (TCP 8765) are available to your Private LAN only." -ForegroundColor Green
+    Write-Host "On your phone, open http://<PC-IPv4>:18080 and pair using ws://<PC-IPv4>:8765/keypanel/."
     Wait-And-Exit "Restart KeyPanel Companion."
 } catch {
     Write-Host "SETUP FAILED:" -ForegroundColor Red
