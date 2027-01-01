@@ -51,7 +51,7 @@ assert.ok(js.includes('$$("[data-browser-hotkey]").forEach'), "Browser hotkey in
 assert.ok(!/(?<!\$)\$\("\[data-browser-hotkey\]"\)\.forEach/.test(js), "Single-element querySelector must not be used as an array forEach");
 assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
 
-assert.ok(cs.includes('buildId = "2027.01.01-input-diagnostics-3"'), "Companion must identify its deployed build");
+assert.ok(cs.includes('buildId = "2027.01.02-standby-studio-1"'), "Companion must identify its deployed build");
 assert.ok(cs.includes('new { type = "ok", requestId, message = "Launching app" }'), "App launch acknowledgement must be correlated");
 
 
