@@ -609,7 +609,7 @@ internal static class Program
                         authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
                         await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
-                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-shared-standby-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
+                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-mouse-smooth-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
@@ -1029,7 +1029,8 @@ static class Native {
     public static bool Move(int dx, int dy)
     {
         if (dx == 0 && dy == 0) return true;
-        if (GetCursorPos(out var p) && SetCursorPos(p.X + dx, p.Y + dy)) return true;
+        // Use one relative SendInput call per coalesced Web App movement batch.
+        // Avoid querying and resetting the cursor position for every small movement.
         var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = 0x0001 } } };
         return SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 1;
     }
