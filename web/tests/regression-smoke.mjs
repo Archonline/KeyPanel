@@ -47,6 +47,8 @@ assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk,
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
 assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.01-input-diagnostics-1"'), "Web App must identify its deployed build");
+assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
+
 assert.ok(cs.includes('buildId = "2027.01.01-input-diagnostics-1"'), "Companion must identify its deployed build");
 assert.ok(cs.includes('new { type = "ok", requestId, message = "Launching app" }'), "App launch acknowledgement must be correlated");
 
