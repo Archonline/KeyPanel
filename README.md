@@ -12,3 +12,12 @@ GitHub Actions builds both the Android debug APK and the portable Windows compan
 4. Allow the app through Windows Firewall on Private networks only. Keep the companion running.
 
 The receiver currently supports authenticated LAN keyboard input, mouse movement/click/scroll, media keys, and basic CPU/RAM telemetry. GPU readings are unavailable in this first implementation. Use only on a trusted private network; do not expose port 8765 to the internet. See `windows/README.md` for build details.
+
+
+## Recent Web App features
+
+- **Music visualizer:** choose Winamp bars, mirror spectrum, pulse rings, or waveform animation in Media Center. The visualizer activates when Windows reports active playback; it is a visual playback-state animation, not a captured audio-frequency spectrum.
+- **Custom animation library:** in Connection Settings → Display, import GIF, WebP, PNG, or JPG files up to 12 MB, then select **Use** to make one the standby background. Files are stored in that browser's IndexedDB library.
+- **Device dashboard:** System Monitor now begins with a live summary of the paired Windows host, CPU load, RAM use, reported peripheral battery devices, and active network adapters.
+
+The browser animation library is local to each browser profile. It does not yet synchronize files between the Windows Companion and the native Android app.
