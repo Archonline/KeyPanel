@@ -83,6 +83,7 @@ internal static class Program
         _statusItem = new ToolStripMenuItem("Status: Starting…") { Enabled = false };
         var showPin = new ToolStripMenuItem("Show pairing PIN", null, (_, _) => ShowPin());
         var copyPin = new ToolStripMenuItem("Copy pairing PIN", null, (_, _) => { Clipboard.SetText(_pin); _tray!.ShowBalloonTip(1800, "KeyPanel", "Pairing PIN copied.", ToolTipIcon.Info); });
+        var copyTls = new ToolStripMenuItem("Copy TLS fingerprint", null, (_, _) => { Clipboard.SetText(_tlsPin); _tray!.ShowBalloonTip(1800, "KeyPanel", "TLS fingerprint copied.", ToolTipIcon.Info); });
         var exportTls = new ToolStripMenuItem("Export TLS certificate", null, (_, _) => ExportTlsCertificate());
         var openFirewall = new ToolStripMenuItem("Connection help", null, (_, _) => MessageBox.Show(
             "1. Connect your phone and PC to the same private Wi-Fi network.\\n2. Copy the TLS fingerprint from Show pairing PIN into the Android app.\\n3. Enter the PC IPv4 address and six-digit pairing PIN.\\n4. For the browser app, install the exported public certificate on the phone.\\n\\nSecure receiver: wss://<PC-IP>:" + Port + "/keypanel/\\nWeb app: https://<PC-IP>:" + WebPort,
@@ -93,7 +94,7 @@ internal static class Program
         var notepad = new ToolStripMenuItem("Open Notepad", null, (_, _) => Native.Launch("notepad.exe"));
         var calculator = new ToolStripMenuItem("Open Calculator", null, (_, _) => Native.Launch("calc.exe"));
         var exit = new ToolStripMenuItem("Exit KeyPanel Companion", null, (_, _) => ExitApp());
-        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, openWeb, new ToolStripSeparator(), showPin, copyPin, exportTls, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
+        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, openWeb, new ToolStripSeparator(), showPin, copyPin, copyTls, exportTls, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
 
         _tray = new NotifyIcon
         {
@@ -364,8 +365,8 @@ internal static class Program
     }
 
     private static void ShowPin() => MessageBox.Show(
-        "Pair your Android KeyPanel app using this six-digit PIN:\\n\\n" + _pin + "\\n\\nTLS certificate fingerprint (paste into Android):\\n" + _tlsPin + "\\n\\nKeep both values private. The Android app verifies this certificate before sending the PIN.",
-        "KeyPanel pairing PIN", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        "Pair your Android KeyPanel app using this six-digit PIN:\r\n\r\n" + _pin + "\r\n\r\nTLS certificate fingerprint (paste into Android):\r\n" + _tlsPin + "\r\n\r\nUse Copy TLS fingerprint from the tray menu. The Android app verifies this certificate before sending the PIN.",
+        "KeyPanel secure pairing", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private static void SetStatus(string message)
     {
