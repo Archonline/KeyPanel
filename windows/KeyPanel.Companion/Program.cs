@@ -803,7 +803,7 @@ static class Native {
         var name = key.Trim().ToUpperInvariant();
         ushort vk = name switch
         {
-            "ENTER" => 0x0D, "CLEAR" => 0x0C, "BACKSPACE" => 0x08, "TAB" => 0x09, "ESC" or "ESCAPE" => 0x1B,
+            "ENTER" or "NUMPADENTER" => 0x0D, "CLEAR" => 0x0C, "BACKSPACE" => 0x08, "TAB" => 0x09, "ESC" or "ESCAPE" => 0x1B,
             "SPACE" => 0x20, "UP" => 0x26, "DOWN" => 0x28, "LEFT" => 0x25, "RIGHT" => 0x27,
             "PAGEUP" => 0x21, "PAGEDOWN" => 0x22, "NUMLOCK" => 0x90,
             "+" or "ADD" => 0x6B, "-" or "SUBTRACT" => 0x6D, "*" or "MULTIPLY" => 0x6A,
@@ -814,7 +814,7 @@ static class Native {
             _ => (ushort)0
         };
         if (vk == 0) return false;
-        var extended = name is "NUMLOCK" or "PAGEUP" or "PAGEDOWN" or "/" or "DIVIDE";
+        var extended = name is "NUMLOCK" or "PAGEUP" or "PAGEDOWN" or "NUMPADENTER" or "/" or "DIVIDE";
         return KeyEvent(vk, false, extended) && KeyEvent(vk, true, extended);
     }
     public static bool Hotkey(string combo)
