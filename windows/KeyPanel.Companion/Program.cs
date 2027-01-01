@@ -184,7 +184,9 @@ internal static class Program
         // The packaged Android WebView loads the shared UI from app assets and
         // reports the opaque "null" origin. Pairing is still protected by the
         // six-digit PIN, LAN address check, and failed-login throttling.
-        if (string.Equals(origin, "null", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(origin, "null", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(origin, "https://appassets.androidplatform.net", StringComparison.OrdinalIgnoreCase))
+            return true;
         return Uri.TryCreate(origin, UriKind.Absolute, out var parsed) &&
                (parsed.Scheme == "http" || parsed.Scheme == "https") &&
                string.Equals(parsed.Host, request.Url?.Host, StringComparison.OrdinalIgnoreCase);
