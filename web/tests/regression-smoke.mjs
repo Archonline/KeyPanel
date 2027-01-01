@@ -7,6 +7,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const html = read("web/index.html");
 const js = read("web/app.js");
 const cs = read("windows/KeyPanel.Companion/Program.cs");
+const css = read("web/styles.css");
 
 assert.doesNotThrow(() => new Function(js), "Web App JavaScript must parse");
 
@@ -46,7 +47,7 @@ assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk,
 
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-standby-studio-1"'), "Web App must identify its deployed build");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-shared-standby-1"'), "Web App must identify its deployed build");
 assert.ok(js.includes('$$("[data-browser-hotkey]").forEach'), "Browser hotkey initialization must use the all-matches selector");
 assert.ok(!/(?<!\$)\$\("\[data-browser-hotkey\]"\)\.forEach/.test(js), "Single-element querySelector must not be used as an array forEach");
 assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
@@ -79,3 +80,10 @@ assert.ok(css.includes(".settings-modal{max-height:calc(100dvh - 36px);overflow-
 assert.ok(html.includes('id="standby-studio-preview"'), "Settings must include a standby screen studio preview");
 assert.ok(js.includes("Standby screen uploaded and saved to your library."), "Uploaded standby artwork must be saved to the local animation library");
 assert.ok(css.includes(".standby-screen.mode-samurai{background:radial-gradient"), "Samurai standby must use the redesigned cinematic treatment");
+
+assert.ok(cs.includes("private static async Task HandleStandbyApi"), "Windows Companion must provide the shared standby library API");
+assert.ok(cs.includes("X-KeyPanel-PIN"), "Shared standby API must require the pairing PIN");
+assert.ok(cs.includes("12L * 1024 * 1024"), "Shared standby uploads must enforce the 12 MB limit");
+assert.ok(js.includes("async function syncStandbyLibrary()"), "Web App must synchronize the shared standby library");
+assert.ok(js.includes("keypanel-standby-selected-id"), "Selected standby artwork must be cached for offline restoration");
+assert.ok(js.includes("Animation uploaded to the shared KeyPanel library."), "Uploads must target the shared Companion library");
