@@ -566,9 +566,12 @@ internal static class Program
                 ?? sessions.FirstOrDefault();
             if (session is not null)
             {
+                var playbackStatus = session.GetPlaybackInfo()?.PlaybackStatus;
                 var succeeded = action switch
                 {
-                    "playPause" => await session.TryTogglePlayPauseAsync(),
+                    "playPause" => playbackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing
+                        ? await session.TryPauseAsync()
+                        : await session.TryPlayAsync(),
                     "next" => await session.TrySkipNextAsync(),
                     "previous" => await session.TrySkipPreviousAsync(),
                     _ => false
