@@ -405,9 +405,9 @@ internal static class Program
                 return;
             }
             var type = (request.ContentType ?? "").Split(';')[0].Trim().ToLowerInvariant();
-            if (type is not ("image/gif" or "image/webp" or "image/png" or "image/jpeg"))
+            if (type is not ("image/gif" or "image/webp" or "image/png" or "image/jpeg" or "video/mp4"))
             {
-                await WriteStandbyJson(response, 415, new { error = "Only GIF, WebP, PNG and JPG files are supported." });
+                await WriteStandbyJson(response, 415, new { error = "Only GIF, WebP, PNG, JPG and MP4 files are supported." });
                 return;
             }
             var name = Path.GetFileName(request.QueryString["name"] ?? "standby-image");
@@ -609,7 +609,7 @@ internal static class Program
                         authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
                         await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
-                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-mouse-smooth-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
+                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-mp4-media-standby-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
