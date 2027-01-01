@@ -432,12 +432,13 @@ internal static class Program
                     ms.Write(buffer, 0, result.Count);
                     if (ms.Length > 65536) { await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "Message too large", CancellationToken.None); return; }
                 } while (!result.EndOfMessage);
+                string? requestId = null;
                 try
                 {
                     using var doc = JsonDocument.Parse(ms.ToArray());
                     var root = doc.RootElement;
                     var type = root.TryGetProperty("type", out var t) ? t.GetString() : "";
-                    var requestId = root.TryGetProperty("requestId", out var requestIdValue) ? requestIdValue.GetString() : null;
+                    requestId = root.TryGetProperty("requestId", out var requestIdValue) ? requestIdValue.GetString() : null;
                     if (!authenticated)
                     {
                         var suppliedPin = type == "auth" && root.TryGetProperty("pin", out var p) ? p.GetString() ?? "" : "";
