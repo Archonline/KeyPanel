@@ -225,49 +225,31 @@ internal static class Program
 
     private static void ConfigureUrlReservation(string prefix)
     {
-        // Query the complete URLACL table rather than the filtered netsh query.
-        // On some Windows builds the filtered query returns no matching text even
-        // though netsh add urlacl then fails with ERROR_ALREADY_EXISTS (183).
-        string ListReservations() => RunCommand("netsh.exe", "http show urlacl", out var _);
-        static bool HasExactReservation(string listing, string wanted)
-        {
-            foreach (var line in listing.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var trimmed = line.Trim();
-                var separator = trimmed.IndexOf(':');
-                if (separator < 0) continue;
-                var value = trimmed[(separator + 1)..].Trim();
-                if (string.Equals(value, wanted, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-            return false;
-        }
+        // Always remove the exact KeyPanel URLACL first. This avoids relying on
+        // localized/format-dependent netsh "show" output and repairs stale ACLs
+        // left behind by earlier installer versions. Only this exact prefix is touched.
+        var deleteOutput = RunCommand("netsh.exe", $"http delete urlacl url={prefix}", out var deleteExitCode);
 
-        var listing = ListReservations();
-        if (HasExactReservation(listing, prefix))
-        {
-            // This exact prefix is reserved for KeyPanel's own HTTP listener.
-            // Replace only that exact URLACL so stale/incorrect permissions cannot
-            // cause a repeat setup failure; unrelated reservations remain untouched.
-            RunElevatedCommand("netsh.exe", $"http delete urlacl url={prefix}");
-        }
+        var addOutput = RunCommand("netsh.exe",
+            $"http add urlacl url={prefix} sddl=D:(A;;GX;;;BU)", out var addExitCode);
 
-        try
-        {
-            RunElevatedCommand("netsh.exe", $"http add urlacl url={prefix} sddl=D:(A;;GX;;;BU)");
-        }
-        catch (Exception addError)
-        {
-            // Another KeyPanel setup instance may have raced us. Re-enumerate the
-            // full table; accept only the exact URL reservation, otherwise fail clearly.
-            var afterAdd = ListReservations();
-            if (HasExactReservation(afterAdd, prefix))
-                return;
+        if (addExitCode == 0)
+            return;
 
-            throw new InvalidOperationException(
-                $"Could not create the HTTP.sys URL reservation for {prefix}. " +
-                $"Original error: {addError.Message}", addError);
-        }
+        // If deletion failed because the entry was absent, another setup process
+        // may have created it between delete and add. Confirm the exact prefix.
+        var showOutput = RunCommand("netsh.exe", $"http show urlacl url={prefix}", out var showExitCode);
+        if (showExitCode == 0 &&
+            showOutput.Contains(prefix, StringComparison.OrdinalIgnoreCase) &&
+            (showOutput.Contains(";;;BU)", StringComparison.OrdinalIgnoreCase) ||
+             showOutput.Contains("BUILTIN", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        throw new InvalidOperationException(
+            $"Could not reset the HTTP.sys URL reservation for {prefix}. " +
+            $"Delete result (exit {deleteExitCode}): {deleteOutput}. " +
+            $"Add result (exit {addExitCode}): {addOutput}. " +
+            $"Reservation query (exit {showExitCode}): {showOutput}");
     }
 
     private static string RunElevatedCommand(string fileName, string arguments)
