@@ -87,7 +87,13 @@ internal static class Program
         var pinTitle = new Label { Text = "PAIRING PIN", ForeColor = Color.FromArgb(160,169,197), Font = new Font("Segoe UI",9,FontStyle.Bold), Location = new Point(18,15), AutoSize = true };
         _dashboardPin = new Label { Text = _pin, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 29), Location = new Point(18, 42), AutoSize = true };
         var copy = new Button { Text = "Copy PIN", Location = new Point(205, 67), Size = new Size(105, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(53, 48, 92), ForeColor = Color.White };
-        copy.FlatAppearance.BorderColor = accent; copy.Click += (_, _) => { Clipboard.SetText(_pin); copy.Text = "Copied ✓"; };
+        copy.FlatAppearance.BorderColor = accent;
+        copy.Click += (_, _) =>
+        {
+            Clipboard.SetText(_pin);
+            copy.Text = "Copied ✓";
+            OpenLocalWebApp();
+        };
         pinCard.Controls.Add(pinTitle); pinCard.Controls.Add(_dashboardPin); pinCard.Controls.Add(copy);
         var tools = new Panel { BackColor = panel, Location = new Point(378, 278), Size = new Size(340, 125) };
         var toolsTitle = new Label { Text = "QUICK ACTIONS", ForeColor = Color.FromArgb(160,169,197), Font = new Font("Segoe UI",9,FontStyle.Bold), Location = new Point(18,15), AutoSize = true };
@@ -98,6 +104,27 @@ internal static class Program
         form.Controls.AddRange(new Control[] { title, heading, subtitle, statusCard, pinCard, tools, footer });
         form.FormClosed += (_, _) => { _dashboard = null; _dashboardStatus = null; _dashboardPin = null; };
         form.Show();
+    }
+
+    private static void OpenLocalWebApp()
+    {
+        const string webAppUrl = "http://localhost:8080/";
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = webAppUrl,
+                UseShellExecute = true
+            });
+            _tray?.ShowBalloonTip(1800, "KeyPanel", "Pairing PIN copied. Opening the local Web App…", ToolTipIcon.Info);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "The pairing PIN was copied, but KeyPanel could not open the local Web App.\r\n\r\n" +
+                webAppUrl + "\r\n\r\n" + ex.Message,
+                "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private static void ShowPin() => MessageBox.Show(
