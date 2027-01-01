@@ -152,7 +152,7 @@
     current.onmessage=(event)=>{
       let msg;try{msg=JSON.parse(event.data)}catch{return}
       if(msg.type==="auth.ok"){authenticated=true;reconnectAttempts=0;setConnected(true,host);startKeepAlive();$("#settings-modal").classList.remove("open");$("#modal-note").textContent="Connected.";if(!isRetry)notify("KeyPanel connected to "+host);requestMonitor();requestApps();send({type:"media.get"})}
-      else if(msg.type==="server.info"){logCommand("Companion build "+msg.buildId+" · PID "+msg.processId+" · Windows session "+msg.sessionId);$("#dashboard-connection").textContent="Paired · "+msg.buildId+" · session "+msg.sessionId}
+      else if(msg.type==="server.info"){logCommand("Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId+" · PID "+msg.processId+" · Windows session "+msg.sessionId);$("#dashboard-connection").textContent="Paired · "+WEB_BUILD_ID+" ↔ "+msg.buildId+" · session "+msg.sessionId}
       else if(msg.type==="auth.error"){authenticated=false;manualDisconnect=true;setConnected(false);stopKeepAlive();$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");current.close()}
       else if(msg.type==="monitor")updateMonitor(msg);
       else if(msg.type==="media.state")updateMediaState(msg);
