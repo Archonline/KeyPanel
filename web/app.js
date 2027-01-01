@@ -193,7 +193,7 @@
     const playButton=$(".player-controls .play");if(playButton)playButton.textContent=playing?"Ⅱ":"▶";
     $("#album-art").classList.toggle("is-paused",!!title&&!playing);
     const note=$("#album-art .album-note");
-    note.textContent=playing?"♫":(title?"Ⅱ":"♫");
+    if(note)note.textContent=playing?"♫":(title?"Ⅱ":"♫");
   }
   let mediaPollTimer=null,visualizerPollTimer=null;
   const animationDbName="keypanel-animation-library";
