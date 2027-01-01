@@ -440,12 +440,6 @@ internal static class Program
                         if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok" });
                     }
-                    else if (type == "text.type")
-                    {
-                        var text = root.TryGetProperty("text", out var textValue) ? textValue.GetString() ?? "" : "";
-                        if (text.Length == 0 || text.Length > 2000) { await Send(socket, new { type = "error", message = "Text must contain 1–2,000 characters" }); continue; }
-                        Native.TypeText(text); await Send(socket, new { type = "ok", message = "Text entered" });
-                    }
                     else if (type == "hotkey")
                     {
                         var combo = root.TryGetProperty("combo", out var comboValue) ? comboValue.GetString() ?? "" : "";
@@ -492,12 +486,16 @@ internal static class Program
                     {
                         await Send(socket, await GetMediaState());
                     }
+                    else if (type == "media.visualizer.get")
+                    {
+                        await Send(socket, new { type = "media.visualizer", bands = AudioSpectrum.GetBands() });
+                    }
                     else if (type == "media")
                     {
                         var action = root.GetProperty("action").GetString() ?? "";
-                        var vk = action switch { "playPause" => 0xB3, "next" => 0xB0, "previous" => 0xB1, "volumeUp" => 0xAF, "volumeDown" => 0xAE, "mute" => 0xAD, _ => 0 };
-                        if (vk == 0) { await Send(socket, new { type = "error", message = "Unsupported media action" }); continue; }
-                        Native.Media(vk); await Send(socket, new { type = "ok" });
+                        var ok = await ExecuteMediaAction(action);
+                        if (!ok) { await Send(socket, new { type = "error", message = "No active media session or unsupported media action." }); continue; }
+                        await Send(socket, new { type = "ok" });
                     }
                     else await Send(socket, new { type = "error", message = "Unknown command" });
                 }
@@ -507,6 +505,29 @@ internal static class Program
             }
             finally { Interlocked.Decrement(ref _activeSockets); }
         }
+    }
+
+    private static async Task<bool> ExecuteMediaAction(string action)
+    {
+        try
+        {
+            if (action is "volumeUp" or "volumeDown" or "mute")
+            {
+                Native.Media(action switch { "volumeUp" => 0xAF, "volumeDown" => 0xAE, _ => 0xAD });
+                return true;
+            }
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var session = manager.GetCurrentSession();
+            if (session is null) return false;
+            return action switch
+            {
+                "playPause" => await session.TryTogglePlayPauseAsync(),
+                "next" => await session.TrySkipNextAsync(),
+                "previous" => await session.TrySkipPreviousAsync(),
+                _ => false
+            };
+        }
+        catch { return false; }
     }
 
     private static async Task<object> GetMediaState()
@@ -732,7 +753,7 @@ static class Native {
 
     public static double? Cpu() { if (!GetSystemTimes(out var i,out var k,out var u)) return null; var idle=i.Value; var total=k.Value+u.Value; var dTotal=total-lastTotal; var dIdle=idle-lastIdle; lastTotal=total; lastIdle=idle; return dTotal==0?null:Math.Round(100.0*(dTotal-dIdle)/dTotal,1); }
     static void KeyEvent(ushort vk,bool up=false) { var x=new INPUT { type=1, U=new InputUnion { ki=new KEYBDINPUT { wVk=vk,dwFlags=up?2u:0u } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
-    public static bool Key(string key) { ushort vk=key.ToUpperInvariant() switch { "ENTER"=>0x0D,"CLEAR"=>0x0C,"BACKSPACE"=>0x08,"TAB"=>0x09,"ESC"=>0x1B,"SPACE"=>0x20,"UP"=>0x26,"DOWN"=>0x28,"LEFT"=>0x25,"RIGHT"=>0x27,"PAGEUP"=>0x21,"PAGEDOWN"=>0x22,"NUMLOCK"=>0x90,"+"=>0xBB,"-"=>0xBD,"*"=>0x6A,"/"=>0x6F,"."=>0x6E, _ when key.Length==1 && char.IsAsciiLetterOrDigit(key[0]) => (ushort)char.ToUpperInvariant(key[0]), _=> (ushort)0 }; if(vk==0)return false; KeyEvent(vk); KeyEvent(vk,true); return true; }
+    public static bool Key(string key) { ushort vk=key.ToUpperInvariant() switch { "ENTER"=>0x0D,"CLEAR"=>0x0C,"BACKSPACE"=>0x08,"TAB"=>0x09,"ESC"=>0x1B,"SPACE"=>0x20,"UP"=>0x26,"DOWN"=>0x28,"LEFT"=>0x25,"RIGHT"=>0x27,"PAGEUP"=>0x21,"PAGEDOWN"=>0x22,"NUMLOCK"=>0x90,"+"=>0x6B,"-"=>0x6D,"*"=>0x6A,"/"=>0x6F,"."=>0x6E,"0"=>0x60,"1"=>0x61,"2"=>0x62,"3"=>0x63,"4"=>0x64,"5"=>0x65,"6"=>0x66,"7"=>0x67,"8"=>0x68,"9"=>0x69, _=> (ushort)0 }; if(vk==0)return false; KeyEvent(vk); KeyEvent(vk,true); return true; }
     public static bool Hotkey(string combo)
     {
         var parts = combo.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -751,20 +772,6 @@ static class Native {
         KeyEvent(key); KeyEvent(key, true);
         foreach (var mod in modifiers.AsEnumerable().Reverse()) KeyEvent(mod, true);
         return true;
-    }
-    public static void TypeText(string text)
-    {
-        const uint KEYEVENTF_KEYUP = 0x0002, KEYEVENTF_UNICODE = 0x0004;
-        foreach (var ch in text)
-        {
-            if (ch == '\r') continue;
-            if (ch == '\n') { KeyEvent(0x0D); KeyEvent(0x0D, true); continue; }
-            if (ch == '\t') { KeyEvent(0x09); KeyEvent(0x09, true); continue; }
-            var down = new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE } } };
-            var up = new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP } } };
-            SendInput(1, new[] { down }, Marshal.SizeOf<INPUT>());
-            SendInput(1, new[] { up }, Marshal.SizeOf<INPUT>());
-        }
     }
     public static void Media(int vk) { KeyEvent((ushort)vk); KeyEvent((ushort)vk,true); }
     public static void Move(int dx,int dy) { if(dx==0&&dy==0)return; var input=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dx=dx,dy=dy,dwFlags=0x0001 } } }; SendInput(1,new[]{input},Marshal.SizeOf<INPUT>()); }
