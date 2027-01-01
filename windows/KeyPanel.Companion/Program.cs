@@ -203,8 +203,8 @@ internal static class Program
 
         _webRoot = webRoot;
         _webListener = new HttpListener();
-        _webListener.Prefixes.Add($"http://localhost:{WebPort}/");
-        _webListener.Prefixes.Add($"http://127.0.0.1:{WebPort}/");
+        // Bind to all interfaces; request handling below limits access to trusted private LAN addresses.
+        _webListener.Prefixes.Add($"http://+:{WebPort}/");
         try
         {
             _webListener.Start();
@@ -215,8 +215,8 @@ internal static class Program
         {
             SetStatus("KeyPanel Companion — Web App failed to start");
             MessageBox.Show(
-                "KeyPanel could not start its local Web App on port " + WebPort +
-                ". Run Install-KeyPanel-Receiver.ps1 once as Administrator to register the local Web App and receiver URL permissions, then restart KeyPanel Companion.\\r\\n\\r\\n" + ex.Message,
+                "KeyPanel could not start its LAN Web App on port " + WebPort +
+                ". Run Install-KeyPanel-Receiver.ps1 once as Administrator to register the Web App URL permission and Private-network firewall rules, then restart KeyPanel Companion.\\r\\n\\r\\n" + ex.Message,
                 "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -238,7 +238,7 @@ internal static class Program
         try
         {
             var request = context.Request;
-            if (!IPAddress.IsLoopback(request.RemoteEndPoint?.Address ?? IPAddress.None))
+            if (!IsTrustedLanAddress(request.RemoteEndPoint?.Address))
             {
                 context.Response.StatusCode = 403;
                 context.Response.Close();
