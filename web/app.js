@@ -1,15 +1,16 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const WEB_BUILD_ID = "2027.01.01-input-diagnostics-3";
+  const WEB_BUILD_ID = "2027.01.02-standby-studio-1";
   const $$ = (s) => [...document.querySelectorAll(s)];
   const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
   const settings = readJSON("keypanel-web-settings", {});
   const packagedAndroid = window.location.hostname === "appassets.androidplatform.net" || window.location.protocol === "file:";
   $("#pc-address").value = settings.host || (packagedAndroid ? "" : window.location.hostname);
-  // Remove any PIN saved by older versions and require it again after reload.
-  if (settings.pin) localStorage.setItem("keypanel-web-settings", JSON.stringify({host:settings.host || "",port:settings.port || "8765"}));
-  $("#pc-pin").value = "";
+  // PIN persistence is opt-in because this pairing credential is stored in this browser profile.
+  const rememberedPin = localStorage.getItem("keypanel-remembered-pin") || "";
+  $("#remember-pin").checked = !!rememberedPin;
+  $("#pc-pin").value = rememberedPin;
   $("#pc-port").value = settings.port || "8765";
   const pages = {
     deck:["Control Space","Your most-used actions, one touch away."],
@@ -169,6 +170,7 @@
     if((packagedAndroid || !["localhost","127.0.0.1"].includes(window.location.hostname)) && /^(localhost|127\.0\.0\.1)$/i.test(host)){notify("On your phone, localhost points to the phone. Enter your Windows PC IPv4 address.");$("#modal-note").textContent="Find the PC IPv4 address with ipconfig on Windows, then enter that address here.";return}
     manualDisconnect=false;reconnectAttempts=0;connectionConfig={host,pin,port};
     localStorage.setItem("keypanel-web-settings",JSON.stringify({host,port}));
+    if($("#remember-pin").checked) localStorage.setItem("keypanel-remembered-pin",pin); else localStorage.removeItem("keypanel-remembered-pin");
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
     $("#modal-note").textContent="Connecting to "+host+"…";openSocket(false);
   }
@@ -232,9 +234,10 @@
   function openAnimationDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(animationDbName,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("animations"))req.result.createObjectStore("animations",{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
   async function animationStore(mode,operation){const db=await openAnimationDb();return new Promise((resolve,reject)=>{const tx=db.transaction("animations",mode),store=tx.objectStore("animations"),request=operation(store);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error)})}
   async function renderAnimationLibrary(){const host=$("#animation-list");if(!host)return;try{const items=await animationStore("readonly",s=>s.getAll());host.replaceChildren();if(!items.length){host.innerHTML='<span class="library-empty">No custom animations yet.</span>';return}items.sort((a,b)=>b.added-a.added).forEach(item=>{const row=document.createElement("div"),name=document.createElement("span"),use=document.createElement("button"),remove=document.createElement("button");name.textContent=item.name;use.textContent="Use";remove.textContent="×";use.addEventListener("click",()=>applyLibraryAnimation(item.id));remove.addEventListener("click",async()=>{await animationStore("readwrite",s=>s.delete(item.id));renderAnimationLibrary()});row.className="animation-entry";row.append(name,use,remove);host.append(row)})}catch{host.textContent="Animation storage is unavailable in this browser."}}
-  async function applyLibraryAnimation(id){const item=await animationStore("readonly",s=>s.get(id));if(!item)return;const url=URL.createObjectURL(item.blob);$("#standby-screen").style.backgroundImage="linear-gradient(#05091455,#05091455),url("+JSON.stringify(url)+")";$("#standby-screen").style.backgroundSize="cover";$("#standby-mode").value="photo";notify("Standby animation selected: "+item.name)}
+  async function applyLibraryAnimation(id){const item=await animationStore("readonly",s=>s.get(id));if(!item)return;if(activeStandbyObjectUrl)URL.revokeObjectURL(activeStandbyObjectUrl);activeStandbyObjectUrl=URL.createObjectURL(item.blob);$("#standby-screen").style.backgroundImage="linear-gradient(180deg,#03071122,#03071188),url("+JSON.stringify(activeStandbyObjectUrl)+")";$("#standby-screen").style.backgroundSize="cover";$("#standby-screen").style.backgroundPosition="center";$("#standby-mode").value="photo";localStorage.setItem("keypanel-standby-mode","photo");updateStandbyStudioPreview();notify("Standby screen selected: "+item.name)}
   $("#animation-upload").addEventListener("change",async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!/^image\/(gif|webp|png|jpeg)$/.test(file.type)||file.size>12*1024*1024){notify("Choose a GIF, WebP, PNG or JPG up to 12 MB.");return}try{await animationStore("readwrite",s=>s.put({id:crypto.randomUUID(),name:file.name,blob:file,added:Date.now(),type:file.type}));await renderAnimationLibrary();notify("Animation added to the browser library.")}catch{notify("Could not save this animation. Check browser storage space.")}});
   renderAnimationLibrary();
+  updateStandbyStudioPreview();
   $("#visualizer-style").addEventListener("change",e=>{const art=$("#album-art"),mode=e.target.value;art.dataset.visualizer=mode;["mirror","pulse","wave"].forEach(x=>art.classList.toggle("visualizer-"+x,mode===x));localStorage.setItem("keypanel-visualizer-style",mode)});
   const savedVisualizer=localStorage.getItem("keypanel-visualizer-style")||"winamp";$("#visualizer-style").value=savedVisualizer;$("#visualizer-style").dispatchEvent(new Event("change"));
   function startMediaPolling(){
@@ -268,6 +271,7 @@
   $("#open-settings").addEventListener("click",openSettings);$("#settings-top").addEventListener("click",openSettings);$("#close-settings").addEventListener("click",()=>$("#settings-modal").classList.remove("open"));
   $("#settings-modal").addEventListener("click",e=>{if(e.target.id==="settings-modal")e.currentTarget.classList.remove("open")});
   $("#connect-button").addEventListener("click",connect);
+  $("#remember-pin").addEventListener("change",()=>{if(!$("#remember-pin").checked){localStorage.removeItem("keypanel-remembered-pin");notify("Saved PIN removed from this browser.")}else notify("PIN will be remembered after the next connection attempt.")});
   function showView(view){
     if(!pages[view])return;
     activeView=view;clearTimeout(expandTimer);
@@ -352,11 +356,14 @@
   $("#refresh-monitor").addEventListener("click",requestMonitor);
   $("#standby-now").addEventListener("click",()=>{showStandby();$("#settings-modal").classList.remove("open")});$("#standby-exit").addEventListener("click",wakeStandby);
   function updateStandby(){const now=new Date();$("#standby-clock").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("#standby-date").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});$("#standby-system").textContent=paired?$("#mini-host").textContent+" · CPU "+$("#mini-cpu").textContent+" · RAM "+$("#mini-ram").textContent:"KEYPANEL · READY"}
-  function showStandby(){const e=$("#standby-screen"),mode=$("#standby-mode").value;e.className="standby-screen show mode-"+mode;updateStandby();if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}
+  function showStandby(){const e=$("#standby-screen"),mode=$("#standby-mode").value;e.className="standby-screen show mode-"+mode;localStorage.setItem("keypanel-standby-mode",mode);updateStandby();if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}
   function wakeStandby(){$("#standby-screen").classList.remove("show");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});resetIdle()}
   function resetIdle(){clearTimeout(idleTimer);const seconds=Number($("#standby-delay").value||30);if(seconds)idleTimer=setTimeout(showStandby,seconds*1000)}
-  $("#standby-delay").addEventListener("change",resetIdle);$("#standby-mode").addEventListener("change",()=>{if($("#standby-screen").classList.contains("show"))showStandby()});
-  $("#standby-file").addEventListener("change",e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{$("#standby-screen").style.backgroundImage="linear-gradient(#05091499,#05091499),url("+JSON.stringify(r.result)+")";$("#standby-screen").style.backgroundSize="cover";$("#standby-mode").value="photo"};r.readAsDataURL(f)}});
+  $("#standby-mode").value=localStorage.getItem("keypanel-standby-mode")||"clock";
+  $("#standby-delay").addEventListener("change",resetIdle);$("#standby-mode").addEventListener("change",()=>{localStorage.setItem("keypanel-standby-mode",$("#standby-mode").value);if($("#standby-screen").classList.contains("show"))showStandby();updateStandbyStudioPreview()});
+  function updateStandbyStudioPreview(){const preview=$("#standby-studio-preview");if(!preview)return;const now=new Date();preview.dataset.mode=$("#standby-mode").value;preview.querySelector("strong").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});preview.querySelector("span:last-child").textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"2-digit",month:"long"}).toUpperCase()}
+  let activeStandbyObjectUrl=null;
+  $("#standby-file").addEventListener("change",async e=>{const f=e.target.files?.[0];e.target.value="";if(!f)return;if(!f.type.startsWith("image/")||f.size>12*1024*1024){notify("Choose an image or GIF up to 12 MB.");return}try{const id=crypto.randomUUID();await animationStore("readwrite",s=>s.put({id,name:f.name,blob:f,added:Date.now(),type:f.type}));await renderAnimationLibrary();await applyLibraryAnimation(id);notify("Standby screen uploaded and saved to your library.")}catch{notify("Could not save this image. Check browser storage space.")}});
   ["pointerdown","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{$("#standby-screen").classList.contains("show")?wakeStandby():resetIdle()},{passive:true}));resetIdle();setInterval(()=>{if($("#standby-screen").classList.contains("show"))updateStandby()},1000);
   function setMaximized(active){
     document.body.classList.toggle("maximized",active);
