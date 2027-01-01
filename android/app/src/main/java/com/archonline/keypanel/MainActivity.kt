@@ -11,6 +11,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private lateinit var assetLoader: WebViewAssetLoader
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val callback = fileChooserCallback
@@ -51,6 +53,9 @@ class MainActivity : ComponentActivity() {
 
         root = FrameLayout(this)
         webView = WebView(this)
+        assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         root.addView(webView, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -69,10 +74,13 @@ class MainActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false
         }
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 // Keep the packaged app local; allow external help links in the system browser.
-                if (url.startsWith("file:///android_asset/")) return false
+                if (url.startsWith("https://appassets.androidplatform.net/assets/")) return false
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     startActivity(Intent(Intent.ACTION_VIEW, request.url))
                     return true
@@ -139,7 +147,7 @@ class MainActivity : ComponentActivity() {
         }
 
         if (savedInstanceState == null) {
-            webView.loadUrl("file:///android_asset/keypanel/index.html")
+            webView.loadUrl("https://appassets.androidplatform.net/assets/keypanel/index.html")
         } else {
             webView.restoreState(savedInstanceState)
         }
