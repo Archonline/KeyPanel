@@ -53,10 +53,15 @@
       {label:"Volume",icon:"🔊",sub:"Volume up",color:"green",action:"media",media:"volumeUp"}
     ]
   };
-  let profiles=readJSON("keypanel-profiles",null);
-  if(!profiles){profiles=Object.fromEntries(Object.entries(profilePresets).map(([k,v])=>[k,v.map(m=>({...m}))]));localStorage.setItem("keypanel-profiles",JSON.stringify(profiles))}
-  if(profiles&&["Streaming","Coding","Video Editing"].every(k=>Array.isArray(profiles[k]))&&["Streaming","Coding","Video Editing"].every(k=>JSON.stringify(profiles[k])===JSON.stringify(profiles.Default))){profiles=Object.fromEntries(Object.entries(profilePresets).map(([k,v])=>[k,v.map(m=>({...m}))]));localStorage.setItem("keypanel-profiles",JSON.stringify(profiles))}
-  let macros=profiles[activeProfile]||profiles.Default;
+  let profiles=readJSON("keypanel-profiles",{});
+  if(!profiles||typeof profiles!=="object"||Array.isArray(profiles))profiles={};
+  for(const [name,preset] of Object.entries(profilePresets)){
+    if(!Array.isArray(profiles[name])||profiles[name].length===0)profiles[name]=preset.map(m=>({...m}));
+  }
+  if(!Array.isArray(profiles.Default))profiles.Default=baseMacros.map(m=>({...m}));
+  localStorage.setItem("keypanel-profiles",JSON.stringify(profiles));
+  if(!Array.isArray(profiles[activeProfile]))activeProfile="Default";
+  let macros=profiles[activeProfile].map(m=>({...m}));
   function logCommand(message){$("#command-message").textContent=message;$("#command-time").textContent=new Date().toLocaleTimeString()}
   function persistMacros(){profiles[activeProfile]=macros;localStorage.setItem("keypanel-profiles",JSON.stringify(profiles));localStorage.setItem("keypanel-profile",activeProfile)}
   function persistSurfaceMacros(){localStorage.setItem("keypanel-surface-macros",JSON.stringify(surfaceMacros))}
@@ -211,7 +216,7 @@
   $("#connect-button").addEventListener("click",connect);
   function showView(view){
     if(!pages[view])return;
-    activeView=view;clearTimeout(expandTimer);expandTimer=setTimeout(()=>{if(activeView===view&&!document.body.classList.contains("maximized"))setMaximized(true)},10000);
+    activeView=view;clearTimeout(expandTimer);
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
     $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
     $("#page-name").textContent=pages[view][0];$("#page-title").textContent=pages[view][0];$("#page-subtitle").textContent=pages[view][1];
@@ -287,8 +292,19 @@
   $("#standby-delay").addEventListener("change",resetIdle);$("#standby-mode").addEventListener("change",()=>{if($("#standby-screen").classList.contains("show"))showStandby()});
   $("#standby-file").addEventListener("change",e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{$("#standby-screen").style.backgroundImage="linear-gradient(#05091499,#05091499),url("+JSON.stringify(r.result)+")";$("#standby-screen").style.backgroundSize="cover";$("#standby-mode").value="photo"};r.readAsDataURL(f)}});
   ["pointerdown","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{$("#standby-screen").classList.contains("show")?wakeStandby():resetIdle()},{passive:true}));resetIdle();setInterval(()=>{if($("#standby-screen").classList.contains("show"))updateStandby()},1000);
-  function setMaximized(active){document.body.classList.toggle("maximized",active);$("#maximize-toggle").textContent=active?"⤢":"⛶";$("#maximize-toggle").setAttribute("aria-label",active?"Restore normal workspace":"Maximize phone workspace");renderMacros()}
-  $("#maximize-toggle").addEventListener("click",async()=>{const active=!document.body.classList.contains("maximized");setMaximized(active);if(active&&document.documentElement.requestFullscreen){try{await document.documentElement.requestFullscreen()}catch{}}else if(!active&&document.fullscreenElement){try{await document.exitFullscreen()}catch{}}});
+  function setMaximized(active){
+    document.body.classList.toggle("maximized",active);
+    $("#maximize-toggle").textContent=active?"⤢":"⛶";
+    $("#maximize-toggle").setAttribute("aria-label",active?"Restore normal workspace":"Maximize phone workspace");
+    $("#restore-workspace").hidden=!active;
+  }
+  async function toggleWorkspace(active){
+    setMaximized(active);
+    if(active&&document.documentElement.requestFullscreen&&!document.fullscreenElement){try{await document.documentElement.requestFullscreen()}catch{}}
+    else if(!active&&document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
+  }
+  $("#maximize-toggle").addEventListener("click",()=>toggleWorkspace(!document.body.classList.contains("maximized")));
+  $("#restore-workspace").addEventListener("click",()=>toggleWorkspace(false));
   document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&document.body.classList.contains("maximized"))setMaximized(false)});
   $("#apps-edit").addEventListener("click",()=>{appsEditMode=!appsEditMode;$("#apps-edit").textContent=appsEditMode?"✓ Done arranging":"✣ Arrange / Edit";renderApps(currentApps)});
   $("#app-edit-save").addEventListener("click",()=>{const id=$("#app-edit-modal").dataset.appId;appEdits[id]={name:$("#app-edit-name").value.trim(),icon:$("#app-edit-icon").value.trim()||"▣"};localStorage.setItem("keypanel-app-edits",JSON.stringify(appEdits));$("#app-edit-modal").classList.remove("open");renderApps(currentApps)});
