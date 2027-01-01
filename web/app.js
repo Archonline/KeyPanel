@@ -87,7 +87,7 @@
     if(socket&&socket.readyState!==WebSocket.CLOSED&&socket.readyState!==WebSocket.CLOSING){try{socket.close()}catch{}}
     const {host,pin,port}=connectionConfig;
     authenticated=false;setConnected(false);
-    try{socket=new WebSocket("wss://"+host+":"+port+"/keypanel/")}catch(e){if(!isRetry)$("#modal-note").textContent="Invalid address or browser connection error.";scheduleReconnect();return}
+    try{socket=new WebSocket("ws://"+host+":"+port+"/keypanel/")}catch(e){if(!isRetry)$("#modal-note").textContent="Invalid address or browser connection error.";scheduleReconnect();return}
     const current=socket;
     current.onopen=()=>{if(socket===current)current.send(JSON.stringify({type:"auth",pin}))};
     current.onmessage=(event)=>{
