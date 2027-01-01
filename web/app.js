@@ -100,9 +100,37 @@
     $("#side-dot").classList.toggle("online",value);$("#side-host").textContent=value?host:"No PC connected";$("#side-state").textContent=value?"Windows Companion online":"Pair a Windows device";$("#mini-host").textContent=value?host:"Not paired";
     $("#system-host").textContent=value?host:"No device connected";$("#system-status").textContent=value?"Connected · receiving system telemetry":"Pair your Windows Companion to receive live system information.";
   }
+  let commandSequence=0;
+  const pendingCommands=new Map();
+  const acknowledgedCommandTypes=new Set(["key.tap","mouse.click","mouse.scroll","media","hotkey","app.launch","app.open","pc.lock","pc.taskManager","pc.explorer"]);
   function send(data){
     if(!socket || socket.readyState!==WebSocket.OPEN || !paired){notify("Connect to your Windows PC first.");return false}
-    try{socket.send(JSON.stringify(data));return true}catch(error){notify("Could not send command: "+(error?.message||"connection error"));return false}
+    const track=acknowledgedCommandTypes.has(data.type)||(data.type==="mouse.move"&&data.diagnostic===true);
+    const requestId=track?"kp-"+(++commandSequence):null;
+    const payload=requestId?{...data,requestId}:data;
+    try{
+      socket.send(JSON.stringify(payload));
+      if(requestId){
+        const timer=setTimeout(()=>{
+          if(!pendingCommands.has(requestId))return;
+          const pending=pendingCommands.get(requestId);pendingCommands.delete(requestId);
+          logCommand("No Windows acknowledgement for "+pending.type+". The active Companion may be outdated or the command handler may not be running.");
+          notify("Windows did not acknowledge "+pending.type+". Check the Companion instance.");
+        },2500);
+        pendingCommands.set(requestId,{type:data.type,timer});
+        logCommand("Sent "+data.type+" · waiting for Windows");
+      }
+      return true;
+    }catch(error){if(requestId)pendingCommands.delete(requestId);notify("Could not send command: "+(error?.message||"connection error"));return false}
+  }
+  function handleCommandReply(msg){
+    const requestId=msg.requestId;
+    if(requestId&&pendingCommands.has(requestId)){
+      const pending=pendingCommands.get(requestId);clearTimeout(pending.timer);pendingCommands.delete(requestId);
+      if(msg.type==="ok")logCommand("Windows accepted "+pending.type+(msg.message?": "+msg.message:""));
+      else logCommand(pending.type+" failed: "+(msg.message||"Windows rejected it"));
+    }else if(msg.type==="error")logCommand("Windows command failed: "+(msg.message||"Unknown error"));
+    if(msg.type==="error")notify(msg.message||"Command failed.");
   }
   function stopKeepAlive(){if(keepAliveTimer){clearInterval(keepAliveTimer);keepAliveTimer=null}}
   function startKeepAlive(){stopKeepAlive();keepAliveTimer=setInterval(()=>{if(document.visibilityState==="visible"&&paired)send({type:"ping"})},20000)}
@@ -128,8 +156,7 @@
       else if(msg.type==="media.state")updateMediaState(msg);
       else if(msg.type==="media.visualizer")drawSpectrum(msg.bands||[]);
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
-      else if(msg.type==="ok")logCommand("Windows accepted the command.");
-      else if(msg.type==="error"){logCommand("Command failed: "+(msg.message||"Windows rejected it"));notify(msg.message||"Command failed.");}
+      else if(msg.type==="ok"||msg.type==="error")handleCommandReply(msg);
     };
     current.onerror=()=>{if(socket===current){setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Cannot reach "+host+":"+port+". Check Companion, Windows receiver, shared Wi-Fi, and Private-network firewall access for TCP 8765."}};
     current.onclose=()=>{if(socket!==current)return;authenticated=false;stopKeepAlive();setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection lost. Reconnecting automatically…";scheduleReconnect()};
@@ -271,12 +298,15 @@
   let mouseSensitivity=Number(localStorage.getItem("keypanel-mouse-sensitivity")||"3.5");
   if(speedControl){speedControl.value=String(mouseSensitivity);speedControl.addEventListener("change",()=>{mouseSensitivity=Number(speedControl.value)||3.5;localStorage.setItem("keypanel-mouse-sensitivity",String(mouseSensitivity))})}
   let pendingMouseX=0,pendingMouseY=0,mouseFlushQueued=false,fractionalMouseX=0,fractionalMouseY=0;
+  let lastMouseDiagnostic=0;
   function flushMouseMove(){
     mouseFlushQueued=false;
     if(!pendingMouseX&&!pendingMouseY)return;
     if(socket&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount>65536){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove);return}
     const dx=pendingMouseX,dy=pendingMouseY;pendingMouseX=0;pendingMouseY=0;
-    send({type:"mouse.move",dx,dy});
+    const diagnostic=Date.now()-lastMouseDiagnostic>=500;
+    if(diagnostic)lastMouseDiagnostic=Date.now();
+    send({type:"mouse.move",dx,dy,diagnostic});
   }
   function queueMouseMove(dx,dy){pendingMouseX+=dx;pendingMouseY+=dy;if(!mouseFlushQueued){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove)}}
   function clearTrackpad(){lastPointer=null;pointerStart=null;pendingMouseX=0;pendingMouseY=0;mouseFlushQueued=false;fractionalMouseX=0;fractionalMouseY=0}
