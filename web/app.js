@@ -301,8 +301,17 @@
   pad.addEventListener("pointerup",e=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove();clearTrackpad();try{if(pad.hasPointerCapture(e.pointerId))pad.releasePointerCapture(e.pointerId)}catch{}});
   ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,clearTrackpad));
   const wheel=$("#scroll-wheel");
-  const scrollBy=delta=>send({type:"mouse.scroll",delta:Math.max(-600,Math.min(600,Math.round(delta)))});
-  wheel.addEventListener("wheel",e=>{e.preventDefault();scrollBy(e.deltaY)}, {passive:false});
+  // Windows expects wheel deltas in WHEEL_DELTA (120) units. Accumulate
+  // high-resolution touchpad and drag input so sub-120 deltas still scroll.
+  let scrollRemainder=0;
+  const scrollBy=delta=>{
+    scrollRemainder+=Math.max(-600,Math.min(600,Number(delta)||0));
+    const amount=Math.trunc(scrollRemainder/120)*120;
+    if(!amount)return false;
+    scrollRemainder-=amount;
+    return send({type:"mouse.scroll",delta:Math.max(-600,Math.min(600,amount))});
+  };
+  wheel.addEventListener("wheel",e=>{e.preventDefault();const scale=e.deltaMode===1?40:e.deltaMode===2?window.innerHeight:1;scrollBy(e.deltaY*scale)}, {passive:false});
   let wheelY=null;
   wheel.addEventListener("pointerdown",e=>{wheelY=e.clientY;wheel.setPointerCapture(e.pointerId)});
   wheel.addEventListener("pointermove",e=>{if(wheelY===null)return;const dy=e.clientY-wheelY;wheelY=e.clientY;if(Math.abs(dy)>1)scrollBy(dy*4)});
