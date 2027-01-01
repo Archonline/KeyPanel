@@ -62,11 +62,6 @@ try {
         & netsh.exe http add sslcert "ipport=0.0.0.0:$tlsPort" "certhash=$($cert.Thumbprint)" "appid={6A6D0C5B-5F48-4F31-9A1E-3A1F53B2D98A}" "certstorename=MY"
         if ($LASTEXITCODE -ne 0) { throw "Could not bind the TLS certificate to port $tlsPort." }
     }
-    $desktopCert = Join-Path ([Environment]::GetFolderPath("Desktop")) "KeyPanel-Companion.cer"
-    Export-Certificate -Cert $cert -FilePath $desktopCert -Force | Out-Null
-    $spkiHash = [System.Security.Cryptography.SHA256]::HashData($cert.PublicKey.EncodedKeyValue.RawData)
-    $fingerprint = "sha256/" + [Convert]::ToBase64String($spkiHash)
-    Write-Host "Android TLS fingerprint: $fingerprint"
 
     Write-Host "Configuring Private-network firewall access..."
     $ruleName = "KeyPanel Companion TCP 8765"
@@ -87,7 +82,7 @@ try {
     Write-Host ""
     Write-Host "SUCCESS: KeyPanel receiver permissions are configured." -ForegroundColor Green
     Write-Host "Now close and restart KeyPanel.Companion.exe."
-    Write-Host "Make sure your Wi-Fi/Ethernet network is set to Private. The bundled web app is served over HTTPS on TCP 8443; control uses WSS on TCP 8765. Certificate exported to Desktop as KeyPanel-Companion.cer."
+    Write-Host "Make sure your Wi-Fi/Ethernet network is set to Private. The bundled web app is served over HTTPS on TCP 8443; control uses WSS on TCP 8765. The companion displays the correct SHA-256 certificate fingerprint in its Show pairing PIN dialog."
     Wait-And-Exit "Setup completed."
 }
 catch {
