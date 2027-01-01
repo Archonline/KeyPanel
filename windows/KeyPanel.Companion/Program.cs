@@ -349,7 +349,7 @@ internal static class Program
 
     private static async Task WriteStandbyJson(HttpListenerResponse response, int status, object value)
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         response.StatusCode = status;
         response.ContentType = "application/json; charset=utf-8";
         response.ContentLength64 = bytes.Length;
