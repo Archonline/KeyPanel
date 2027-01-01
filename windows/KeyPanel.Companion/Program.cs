@@ -860,7 +860,8 @@ static class Native {
         foreach (var mod in modifiers.AsEnumerable().Reverse()) succeeded = KeyEvent(mod, true) && succeeded;
         return succeeded;
     }
-    public static bool Media(int vk) => KeyEvent((ushort)vk) && KeyEvent((ushort)vk, true);
+    // Windows multimedia virtual keys are extended keys (E0-prefixed).
+    public static bool Media(int vk) => KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk, true, true);
     public static bool Move(int dx, int dy)
     {
         if (dx == 0 && dy == 0) return true;
