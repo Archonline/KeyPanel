@@ -472,7 +472,7 @@ internal static class Program
                     {
                         var id = root.TryGetProperty("id", out var appId) ? appId.GetString() : null;
                         if (string.IsNullOrWhiteSpace(id) || !_installedShortcuts.TryGetValue(id, out var shortcut)) { await Send(socket, new { type = "error", requestId, message = "Shortcut not found. Refresh the installed-app list." }); continue; }
-                        Native.LaunchShortcut(shortcut); await Send(socket, new { type = "ok", message = "Launching app" });
+                        Native.LaunchShortcut(shortcut); await Send(socket, new { type = "ok", requestId, message = "Launching app" });
                     }
                     else if (type == "ping") { await Send(socket, new { type = "pong" }); }
                     else if (type == "monitor.get")
@@ -684,7 +684,7 @@ static class Native {
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk,wScan; public uint dwFlags,time; public IntPtr extra; }
     [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll", SetLastError=true)] static extern bool SetCursorPos(int x,int y);
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X,Y; }
     [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Auto)] struct MEMORYSTATUSEX { public uint dwLength,dwMemoryLoad; public ulong ullTotalPhys,ullAvailPhys,ullTotalPageFile,ullAvailPageFile,ullTotalVirtual,ullAvailVirtual,ullAvailExtendedVirtual; }
     [DllImport("kernel32.dll", CharSet=CharSet.Auto, SetLastError=true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX s);
