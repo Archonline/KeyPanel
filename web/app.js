@@ -13,7 +13,6 @@
   const pages = {
     deck:["Control Space","Your most-used actions, one touch away."],
     media:["Media Center","Playback and audio controls for your PC."],
-    productivity:["Text Studio","Reusable text and snippets for your keyboard workflow."],
     apps:["Apps","Launch applications installed on your Windows PC."],
     numpad:["Numpad","Send precise keystrokes to your Windows desktop."],
     mouse:["Mouse","A touch surface for cursor movement and clicks."],
@@ -98,6 +97,7 @@
       else if(msg.type==="auth.error"){authenticated=false;manualDisconnect=true;setConnected(false);stopKeepAlive();$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");current.close()}
       else if(msg.type==="monitor")updateMonitor(msg);
       else if(msg.type==="media.state")updateMediaState(msg);
+      else if(msg.type==="media.visualizer")drawSpectrum(msg.bands||[]);
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="error")notify(msg.message||"Command failed.");
     };
@@ -118,15 +118,6 @@
   function requestApps(){if(send({type:"app.list"}))$("#apps-status").textContent="Scanning Start Menu shortcuts…";}
   function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||"▣";const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":""):"No Start Menu shortcuts were found on this PC.";}
   function openAppEdit(app){const edit=appEdits[app.id]||{};$("#app-edit-name").value=edit.name||app.name;$("#app-edit-icon").value=edit.icon||"▣";$("#app-edit-modal").dataset.appId=app.id;$("#app-edit-modal").classList.add("open")}
-  const snippetKey="keypanel-text-snippets";
-  let snippets=readJSON(snippetKey,[]);
-  function renderSnippets(){const list=$("#snippet-list");list.replaceChildren();if(!snippets.length){const empty=document.createElement("span");empty.className="library-empty";empty.textContent="No snippets saved yet.";list.append(empty);return}snippets.forEach((snippet,index)=>{const row=document.createElement("div"),name=document.createElement("b"),actions=document.createElement("div"),use=document.createElement("button"),remove=document.createElement("button");name.textContent=snippet.name;use.textContent="Type";remove.textContent="Delete";use.addEventListener("click",()=>{ $("#snippet-text").value=snippet.text;updateSnippetCount();typeSnippet(snippet.text)});remove.addEventListener("click",()=>{snippets.splice(index,1);localStorage.setItem(snippetKey,JSON.stringify(snippets));renderSnippets()});actions.append(use,remove);row.className="snippet-row";row.append(name,actions);list.append(row)})}
-  function updateSnippetCount(){$("#snippet-count").textContent=$("#snippet-text").value.length+" / 2000"}
-  function typeSnippet(value){const text=String(value||"");if(!text.trim()){notify("Enter some text first.");return}if(text.length>2000){notify("Text is limited to 2,000 characters.");return}if(send({type:"text.type",text}))notify("Sending text to the active Windows app.")}
-  $("#snippet-text").addEventListener("input",updateSnippetCount);
-  $("#save-snippet").addEventListener("click",()=>{const value=$("#snippet-text").value;if(!value.trim()){notify("Enter text to save first.");return}const name=prompt("Name this snippet:",value.trim().split(/\s+/).slice(0,5).join(" ").slice(0,32));if(!name?.trim())return;if(snippets.length>=50){notify("Snippet limit reached (50).");return}snippets.unshift({name:name.trim().slice(0,40),text:value});localStorage.setItem(snippetKey,JSON.stringify(snippets));renderSnippets();notify("Snippet saved on this device.")});
-  $("#type-snippet").addEventListener("click",()=>typeSnippet($("#snippet-text").value));
-  renderSnippets();updateSnippetCount();
   function updateMonitor(m){
     const cpu=Number.isFinite(m.cpu)?Math.max(0,Math.min(100,m.cpu)):0;
     const ram=m.ramTotalMb?Math.round(m.ramUsedMb/m.ramTotalMb*100):0;
@@ -171,12 +162,13 @@
     $("#track-artist").textContent=artist||(title?"Unknown artist":"Start music on your PC to see track details here.");
     $("#track-album").textContent=album;
     $("#media-source").textContent=m.source||"WINDOWS MEDIA SESSION";
-    $("#album-art").classList.toggle("is-playing",playing);$("#visualizer-status").textContent=playing?"Visualizer active":(title?"Playback paused":"Waiting for playback");
+    $("#album-art").classList.toggle("is-playing",playing);$("#visualizer-status").textContent=playing?"Capturing PC audio output":(title?"Playback paused":"Waiting for playback");
+    const playButton=$(".player-controls .play");if(playButton)playButton.textContent=playing?"Ⅱ":"▶";
     $("#album-art").classList.toggle("is-paused",!!title&&!playing);
     const note=$("#album-art .album-note");
     note.textContent=playing?"♫":(title?"Ⅱ":"♫");
   }
-  let mediaPollTimer=null;
+  let mediaPollTimer=null,visualizerPollTimer=null;
   const animationDbName="keypanel-animation-library";
   function openAnimationDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(animationDbName,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("animations"))req.result.createObjectStore("animations",{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
   async function animationStore(mode,operation){const db=await openAnimationDb();return new Promise((resolve,reject)=>{const tx=db.transaction("animations",mode),store=tx.objectStore("animations"),request=operation(store);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error)})}
@@ -186,7 +178,33 @@
   renderAnimationLibrary();
   $("#visualizer-style").addEventListener("change",e=>{const art=$("#album-art"),mode=e.target.value;art.dataset.visualizer=mode;["mirror","pulse","wave"].forEach(x=>art.classList.toggle("visualizer-"+x,mode===x));localStorage.setItem("keypanel-visualizer-style",mode)});
   const savedVisualizer=localStorage.getItem("keypanel-visualizer-style")||"winamp";$("#visualizer-style").value=savedVisualizer;$("#visualizer-style").dispatchEvent(new Event("change"));
-  function startMediaPolling(){if(mediaPollTimer)clearInterval(mediaPollTimer);send({type:"media.get"});mediaPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.get"})},2500)}
+  function startMediaPolling(){
+    if(mediaPollTimer)clearInterval(mediaPollTimer);
+    if(visualizerPollTimer)clearInterval(visualizerPollTimer);
+    send({type:"media.get"});
+    mediaPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.get"})},2000);
+    visualizerPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.visualizer.get"})},70);
+  }
+  function drawSpectrum(values){
+    const canvas=$("#visualizer-canvas");if(!canvas)return;
+    const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+    const bands=Array.from({length:32},(_,i)=>Math.max(0,Math.min(1,Number(values[i])||0)));
+    const mode=$("#visualizer-style").value,gap=mode==="mirror"?5:4,barWidth=(w-gap*31)/32;
+    ctx.fillStyle="#0b1424";ctx.fillRect(0,0,w,h);
+    for(let i=0;i<32;i++){
+      const level=bands[i],bar=Math.max(3,level*(h-18)),x=i*(barWidth+gap);
+      const gradient=ctx.createLinearGradient(0,h-bar,0,h);
+      gradient.addColorStop(0,"#8ceaff");gradient.addColorStop(.55,"#258fff");gradient.addColorStop(1,"#7657e8");
+      ctx.fillStyle=gradient;
+      if(mode==="mirror"){
+        ctx.fillRect(x,(h-bar)/2,barWidth,bar/2);
+        ctx.fillRect(x,h/2,barWidth,bar/2);
+      }else if(mode==="wave"){
+        ctx.beginPath();ctx.arc(x+barWidth/2,h/2,Math.max(2,level*26),0,Math.PI*2);ctx.fill();
+      }else ctx.fillRect(x,h-bar,barWidth,bar);
+    }
+  }
   function openSettings(){$("#settings-modal").classList.add("open")}
   $("#open-settings").addEventListener("click",openSettings);$("#settings-top").addEventListener("click",openSettings);$("#close-settings").addEventListener("click",()=>$("#settings-modal").classList.remove("open"));
   $("#settings-modal").addEventListener("click",e=>{if(e.target.id==="settings-modal")e.currentTarget.classList.remove("open")});
@@ -198,7 +216,7 @@
     $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
     $("#page-name").textContent=pages[view][0];$("#page-title").textContent=pages[view][0];$("#page-subtitle").textContent=pages[view][1];
     if(view==="system")requestMonitor();
-    if(view==="media")startMediaPolling();else if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}
+    if(view==="media")startMediaPolling();else {if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}if(visualizerPollTimer){clearInterval(visualizerPollTimer);visualizerPollTimer=null}}
   }
   document.addEventListener("click",e=>{const button=e.target.closest("[data-view]");if(button)showView(button.dataset.view)});
   $("[data-browser-hotkey]").forEach(b=>b.addEventListener("click",()=>{send({type:"hotkey",combo:b.dataset.browserHotkey});logCommand("Browser shortcut: "+b.textContent.trim())}));
@@ -275,7 +293,7 @@
   $("#apps-edit").addEventListener("click",()=>{appsEditMode=!appsEditMode;$("#apps-edit").textContent=appsEditMode?"✓ Done arranging":"✣ Arrange / Edit";renderApps(currentApps)});
   $("#app-edit-save").addEventListener("click",()=>{const id=$("#app-edit-modal").dataset.appId;appEdits[id]={name:$("#app-edit-name").value.trim(),icon:$("#app-edit-icon").value.trim()||"▣"};localStorage.setItem("keypanel-app-edits",JSON.stringify(appEdits));$("#app-edit-modal").classList.remove("open");renderApps(currentApps)});
   $("#app-edit-close").addEventListener("click",()=>$("#app-edit-modal").classList.remove("open"));
-  document.addEventListener("keydown",e=>{if(e.altKey&&e.key>="1"&&e.key<="7"){e.preventDefault();showView(["deck","media","productivity","apps","numpad","mouse","system"][Number(e.key)-1])}else if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key>="1"&&e.key<="9"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){const m=macros[Number(e.key)-1];if(m){e.preventDefault();runMacro(m)}}else if(e.key==="Escape"){wakeStandby();$("#macro-modal").classList.remove("open");$("#standby-modal").classList.remove("open")}});
+  document.addEventListener("keydown",e=>{if(e.altKey&&e.key>="1"&&e.key<="7"){e.preventDefault();showView(["deck","media","apps","numpad","mouse","system"][Number(e.key)-1])}else if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key>="1"&&e.key<="9"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){const m=macros[Number(e.key)-1];if(m){e.preventDefault();runMacro(m)}}else if(e.key==="Escape"){wakeStandby();$("#macro-modal").classList.remove("open");$("#standby-modal").classList.remove("open")}});
   $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
   if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
