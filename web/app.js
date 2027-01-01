@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const WEB_BUILD_ID = "2027.01.01-input-diagnostics-1";
+  const WEB_BUILD_ID = "2027.01.01-input-diagnostics-2";
   const $$ = (s) => [...document.querySelectorAll(s)];
   const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
