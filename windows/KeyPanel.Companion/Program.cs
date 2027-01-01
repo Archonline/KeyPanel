@@ -14,7 +14,7 @@ using Windows.Media.Control;
 internal static class Program
 {
     private const int Port = 8765;
-    private const int WebPort = 8080;
+    private const int WebPort = 18080;
     private static HttpListener? _webListener;
     private static string _webRoot = Path.Combine(AppContext.BaseDirectory, "web");
     private static string _pin = "";
@@ -112,7 +112,7 @@ internal static class Program
 
     private static void OpenLocalWebApp()
     {
-        const string webAppUrl = "http://localhost:8080/";
+        const string webAppUrl = "http://localhost:18080/";
         try
         {
             Process.Start(new ProcessStartInfo
