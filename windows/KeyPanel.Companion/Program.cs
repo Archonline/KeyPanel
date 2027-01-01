@@ -14,10 +14,12 @@ using Windows.Media.Control;
 internal static class Program
 {
     private const int Port = 8765;
-    private const int WebPort = 8080;
+    private const int WebPort = 8443;
     private static string _pin = "";
     private static HttpListener? _listener;
     private static HttpListener? _webListener;
+    private static X509Certificate2? _tlsCertificate;
+    private static string _tlsPin = "";
     private static NotifyIcon? _tray;
     private static ToolStripMenuItem? _statusItem;
     private static CancellationTokenSource _shutdown = new();
@@ -29,7 +31,8 @@ internal static class Program
 
     private const string SetupRegistryPath = @"SOFTWARE\\Archonline\\KeyPanel";
     private const string SetupRegistryValue = "NetworkSetupVersion";
-    private const int SetupVersion = 1;
+    private const string TlsThumbprintValue = "TlsCertificateThumbprint";
+    private const int SetupVersion = 2;
 
     [STAThread]
     private static void Main(string[] args)
@@ -71,6 +74,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         _pin = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
         if (string.IsNullOrWhiteSpace(_pin)) _pin = Random.Shared.Next(100000, 999999).ToString();
+        try { LoadTlsCertificate(); } catch (Exception ex) { MessageBox.Show(ex.Message, "KeyPanel TLS setup", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
 
         var menu = new ContextMenuStrip();
         var dashboard = new ToolStripMenuItem("Open Companion dashboard", null, (_, _) => ShowDashboard());
@@ -118,19 +122,27 @@ internal static class Program
     {
         try
         {
-            ConfigureUrlReservation($"http://+:{Port}/keypanel/");
-            ConfigureUrlReservation($"http://+:{WebPort}/");
+            ConfigureUrlReservation($"https://+:{Port}/keypanel/");
+            ConfigureUrlReservation($"https://+:{WebPort}/");
+            var certificate = EnsureTlsCertificate();
+            var thumbprint = certificate.Thumbprint ?? throw new InvalidOperationException("TLS certificate thumbprint unavailable.");
+            foreach (var tlsPort in new[] { Port, WebPort })
+            {
+                RunCommand("netsh.exe", $"http delete sslcert ipport=0.0.0.0:{tlsPort}", out _);
+                RunElevatedCommand("netsh.exe", $"http add sslcert ipport=0.0.0.0:{tlsPort} certhash={thumbprint} appid={{6A6D0C5B-5F48-4F31-9A1E-3A1F53B2D98A}} certstorename=MY");
+            }
 
             RunElevatedCommand("powershell.exe",
                 "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command " +
                 "\"$ErrorActionPreference='Stop'; " +
-                "$rules=@(@{Name='KeyPanel Companion TCP 8765';Port=8765},@{Name='KeyPanel Web Host TCP 8080';Port=8080}); " +
+                "$rules=@(@{Name='KeyPanel Companion TCP 8765';Port=8765},@{Name='KeyPanel Web Host TCP 8443';Port=8443}); " +
                 "foreach($r in $rules){$existing=Get-NetFirewallRule -DisplayName $r.Name -ErrorAction SilentlyContinue; " +
                 "if($null -eq $existing){New-NetFirewallRule -DisplayName $r.Name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $r.Port -Profile Private -ErrorAction Stop | Out-Null} " +
                 "else{Set-NetFirewallRule -DisplayName $r.Name -Enabled True -Direction Inbound -Action Allow -Profile Private -ErrorAction Stop | Out-Null}}\"");
 
             using (var key = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(SetupRegistryPath))
                 key.SetValue(SetupRegistryValue, SetupVersion, Microsoft.Win32.RegistryValueKind.DWord);
+                key.SetValue(TlsThumbprintValue, certificate.Thumbprint ?? "", Microsoft.Win32.RegistryValueKind.String);
 
             var executable = Environment.ProcessPath;
             if (!string.IsNullOrWhiteSpace(executable))
@@ -149,6 +161,54 @@ internal static class Program
                 "\\r\\n\\r\\nNo setup-complete marker was written. You can run KeyPanel again to retry.",
                 "KeyPanel setup failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+
+    private static X509Certificate2 EnsureTlsCertificate()
+    {
+        using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+        store.Open(OpenFlags.ReadWrite);
+        var now = DateTime.UtcNow;
+        using var rsa = RSA.Create(3072);
+        var request = new CertificateRequest($"CN={Environment.MachineName}", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, false));
+        request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddDnsName(Environment.MachineName);
+        san.AddDnsName("localhost");
+        san.AddIpAddress(IPAddress.Loopback);
+        foreach (var address in NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Select(x => x.Address)
+            .Where(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))
+            .Distinct())
+        {
+            try { san.AddIpAddress(address); } catch { }
+        }
+        request.CertificateExtensions.Add(san.Build());
+        using var generated = request.CreateSelfSigned(now.AddMinutes(-5), now.AddYears(5));
+        using var installed = new X509Certificate2(generated.Export(X509ContentType.Pfx));
+        store.Add(installed);
+        return store.Certificates.Find(X509FindType.FindByThumbprint, installed.Thumbprint, false)
+            .OfType<X509Certificate2>().First();
+    }
+
+    private static string GetTlsPin(X509Certificate2 certificate) =>
+        "sha256/" + Convert.ToBase64String(SHA256.HashData(certificate.PublicKey.ExportSubjectPublicKeyInfo()));
+
+    private static void LoadTlsCertificate()
+    {
+        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(SetupRegistryPath);
+        var thumbprint = key?.GetValue(TlsThumbprintValue)?.ToString();
+        if (string.IsNullOrWhiteSpace(thumbprint)) throw new InvalidOperationException("TLS certificate thumbprint is missing. Re-run the KeyPanel network setup.");
+        using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+        store.Open(OpenFlags.ReadOnly);
+        _tlsCertificate = store.Certificates.Find(X509FindType.FindByThumbprint, thumbprint, false)
+            .OfType<X509Certificate2>().FirstOrDefault()
+            ?? throw new InvalidOperationException("The KeyPanel TLS certificate is missing from the Windows certificate store. Re-run network setup.");
+        _tlsPin = GetTlsPin(_tlsCertificate);
     }
 
     private static void ConfigureUrlReservation(string prefix)
@@ -221,17 +281,17 @@ internal static class Program
         form.Show();
     }
 
-    private static void OpenWebApp() => Process.Start(new ProcessStartInfo($"http://localhost:{WebPort}/") { UseShellExecute = true });
+    private static void OpenWebApp() => Process.Start(new ProcessStartInfo($"https://localhost:{WebPort}/") { UseShellExecute = true });
 
     private static void StartWebHost()
     {
         try
         {
             _webListener = new HttpListener();
-            _webListener.Prefixes.Add($"http://+:{WebPort}/");
+            _webListener.Prefixes.Add($"https://+:{WebPort}/");
             _webListener.Start();
             _ = WebAcceptLoop();
-            _tray?.ShowBalloonTip(2200, "KeyPanel Web", $"Web app is available at http://localhost:{WebPort}/ and on your local network.", ToolTipIcon.Info);
+            _tray?.ShowBalloonTip(2200, "KeyPanel Web", $"Web app is available at https://localhost:{WebPort}/ and on your local network.", ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
@@ -276,7 +336,7 @@ internal static class Program
             context.Response.Headers["X-Frame-Options"] = "DENY";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
             context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-            context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+            context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
             context.Response.ContentLength64 = bytes.Length;
             context.Response.OutputStream.Write(bytes, 0, bytes.Length);
             context.Response.Close();
@@ -285,7 +345,7 @@ internal static class Program
     }
 
     private static void ShowPin() => MessageBox.Show(
-        "Pair your Android KeyPanel app using this six-digit PIN:\\n\\n" + _pin + "\\n\\nKeep this PIN private. Use KeyPanel only on your trusted local network.",
+        "Pair your Android KeyPanel app using this six-digit PIN:\\n\\n" + _pin + "\\n\\nTLS certificate fingerprint (paste into Android):\\n" + _tlsPin + "\\n\\nKeep both values private. The Android app verifies this certificate before sending the PIN.",
         "KeyPanel pairing PIN", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private static void SetStatus(string message)
@@ -303,7 +363,7 @@ internal static class Program
     private static void StartReceiver()
     {
         _listener = new HttpListener();
-        _listener.Prefixes.Add($"http://+:{Port}/keypanel/");
+        _listener.Prefixes.Add($"https://+:{Port}/keypanel/");
         try
         {
             _listener.Start();
@@ -364,7 +424,7 @@ internal static class Program
         var origin = request.Headers["Origin"];
         return !string.IsNullOrWhiteSpace(origin) &&
                Uri.TryCreate(origin, UriKind.Absolute, out var parsed) &&
-               (parsed.Scheme == "http" || parsed.Scheme == "https") &&
+               parsed.Scheme == "https" &&
                string.Equals(parsed.Host, request.Url?.Host, StringComparison.OrdinalIgnoreCase);
     }
 
