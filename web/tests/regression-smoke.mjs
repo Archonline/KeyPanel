@@ -78,7 +78,7 @@ assert.ok(html.includes('id="remember-pin"'), "Pairing PIN can be remembered wit
 assert.ok(js.includes('keypanel-remembered-pin'), "Remembered PIN must be stored separately and only by opt-in");
 assert.ok(css.includes(".settings-modal{max-height:calc(100dvh - 36px);overflow-y:auto"), "Settings dialog must scroll within the viewport");
 assert.ok(html.includes('id="standby-studio-preview"'), "Settings must include a standby screen studio preview");
-assert.ok(js.includes("Standby screen uploaded and saved to your library."), "Uploaded standby artwork must be saved to the local animation library");
+assert.ok(js.includes("Animation uploaded and selected in the shared KeyPanel library."), "Uploaded standby artwork must be saved to the local animation library");
 assert.ok(css.includes(".standby-screen.mode-samurai{background:radial-gradient"), "Samurai standby must use the redesigned cinematic treatment");
 
 assert.ok(cs.includes("private static async Task HandleStandbyApi"), "Windows Companion must provide the shared standby library API");
