@@ -1,18 +1,6 @@
-# Optional KeyPanel legacy WebSocket receiver setup.
-# Run once as Administrator only if the companion reports HTTP listener access denied.
-# Configures the legacy ws:// receiver on TCP 8765; no TLS certificates or HTTPS ports.
-
+# Configure KeyPanel HTTP.sys URL permissions and Private-network firewall access.
 $ErrorActionPreference = "Stop"
-
-function Wait-And-Exit {
-    param([string]$Message, [int]$Code = 0)
-    Write-Host ""
-    Write-Host $Message
-    Write-Host ""
-    Read-Host "Press Enter to close"
-    exit $Code
-}
-
+function Wait-And-Exit { param([string]$Message,[int]$Code=0); Write-Host ""; Write-Host $Message; Read-Host "Press Enter to close"; exit $Code }
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -22,24 +10,14 @@ try {
         exit
     }
 
-    $prefix = "http://+:8765/keypanel/"
-    $listing = (& netsh.exe http show urlacl 2>&1 | Out-String)
-    $exists = $false
-    foreach ($line in ($listing -split "`r?`n")) {
-        if ($line -match '^\s*Reserved URL\s*:\s*(.*?)\s*$' -and
-            [string]::Equals($Matches[1], $prefix, [StringComparison]::OrdinalIgnoreCase)) {
-            $exists = $true
-            break
-        }
-    }
-
-    if (-not $exists) {
-        $addOutput = (& netsh.exe http add urlacl "url=$prefix" "sddl=D:(A;;GX;;;BU)" 2>&1 | Out-String)
+    $prefixes = @("http://+:8765/keypanel/", "http://localhost:8080/", "http://127.0.0.1:8080/")
+    foreach ($prefix in $prefixes) {
+        $listing = (& netsh.exe http show urlacl 2>&1 | Out-String)
+        if ($listing -match [regex]::Escape($prefix)) { continue }
+        $output = (& netsh.exe http add urlacl "url=$prefix" "sddl=D:(A;;GX;;;BU)" 2>&1 | Out-String)
         if ($LASTEXITCODE -ne 0) {
             $verify = (& netsh.exe http show urlacl 2>&1 | Out-String)
-            if ($verify -notmatch [regex]::Escape($prefix)) {
-                throw "Could not reserve $prefix. $addOutput"
-            }
+            if ($verify -notmatch [regex]::Escape($prefix)) { throw "Could not reserve $prefix. $output" }
         }
     }
 
@@ -50,13 +28,10 @@ try {
     } else {
         Set-NetFirewallRule -DisplayName $ruleName -Enabled True -Direction Inbound -Action Allow -Profile Private | Out-Null
     }
-
-    Write-Host "SUCCESS: Legacy KeyPanel WebSocket receiver is configured." -ForegroundColor Green
-    Write-Host "Restart KeyPanel Companion. Android connects to ws://<PC-IP>:8765/keypanel/ using the six-digit PIN."
-    Write-Host "No TLS certificate or HTTPS reservation is required."
-    Wait-And-Exit "Setup completed."
-}
-catch {
+    Write-Host "SUCCESS: KeyPanel Web App (localhost:8080) and WebSocket receiver (TCP 8765) are configured." -ForegroundColor Green
+    Write-Host "On the phone, use the Windows PC IPv4 address. Do NOT enter localhost."
+    Wait-And-Exit "Restart KeyPanel Companion."
+} catch {
     Write-Host "SETUP FAILED:" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     Wait-And-Exit "Please copy the error above and send it here." 1
