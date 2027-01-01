@@ -149,6 +149,7 @@
     $("#pc-idle-bar").style.width=Math.min(100,idle/300*100)+"%";
     if($("#standby-pc-idle").checked && idle>=Number($("#standby-pc-idle-delay").value||120) && !$("#standby-screen").classList.contains("show")) showStandby();
     if(m.host){$("#mini-host").textContent=m.host;$("#system-host").textContent=m.host}
+    $("#dashboard-host").textContent=m.host||"Windows PC";$("#dashboard-connection").textContent="Securely paired · Live telemetry";$("#dashboard-live-dot").classList.add("online");$("#dashboard-cpu").textContent=m.cpu==null?"—":Math.round(cpu)+"%";$("#dashboard-ram").textContent=ram+"%";$("#dashboard-peripherals").textContent=allBatteries.length;$("#dashboard-network").textContent=net.filter(n=>n.downloadMbps!=null||n.uploadMbps!=null).length;
   }
   function updateMediaState(m){
     const title=(m.title||"").trim(),artist=(m.artist||"").trim(),album=(m.album||"").trim();
@@ -157,12 +158,21 @@
     $("#track-artist").textContent=artist||(title?"Unknown artist":"Start music on your PC to see track details here.");
     $("#track-album").textContent=album;
     $("#media-source").textContent=m.source||"WINDOWS MEDIA SESSION";
-    $("#album-art").classList.toggle("is-playing",playing);
+    $("#album-art").classList.toggle("is-playing",playing);$("#visualizer-status").textContent=playing?"Visualizer active":(title?"Playback paused":"Waiting for playback");
     $("#album-art").classList.toggle("is-paused",!!title&&!playing);
     const note=$("#album-art .album-note");
     note.textContent=playing?"♫":(title?"Ⅱ":"♫");
   }
   let mediaPollTimer=null;
+  const animationDbName="keypanel-animation-library";
+  function openAnimationDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(animationDbName,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("animations"))req.result.createObjectStore("animations",{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+  async function animationStore(mode,operation){const db=await openAnimationDb();return new Promise((resolve,reject)=>{const tx=db.transaction("animations",mode),store=tx.objectStore("animations"),request=operation(store);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error)})}
+  async function renderAnimationLibrary(){const host=$("#animation-list");if(!host)return;try{const items=await animationStore("readonly",s=>s.getAll());host.replaceChildren();if(!items.length){host.innerHTML='<span class="library-empty">No custom animations yet.</span>';return}items.sort((a,b)=>b.added-a.added).forEach(item=>{const row=document.createElement("div"),name=document.createElement("span"),use=document.createElement("button"),remove=document.createElement("button");name.textContent=item.name;use.textContent="Use";remove.textContent="×";use.addEventListener("click",()=>applyLibraryAnimation(item.id));remove.addEventListener("click",async()=>{await animationStore("readwrite",s=>s.delete(item.id));renderAnimationLibrary()});row.className="animation-entry";row.append(name,use,remove);host.append(row)})}catch{host.textContent="Animation storage is unavailable in this browser."}}
+  async function applyLibraryAnimation(id){const item=await animationStore("readonly",s=>s.get(id));if(!item)return;const url=URL.createObjectURL(item.blob);$("#standby-screen").style.backgroundImage="linear-gradient(#05091455,#05091455),url("+JSON.stringify(url)+")";$("#standby-screen").style.backgroundSize="cover";$("#standby-mode").value="photo";notify("Standby animation selected: "+item.name)}
+  $("#animation-upload").addEventListener("change",async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!/^image\/(gif|webp|png|jpeg)$/.test(file.type)||file.size>12*1024*1024){notify("Choose a GIF, WebP, PNG or JPG up to 12 MB.");return}try{await animationStore("readwrite",s=>s.put({id:crypto.randomUUID(),name:file.name,blob:file,added:Date.now(),type:file.type}));await renderAnimationLibrary();notify("Animation added to the browser library.")}catch{notify("Could not save this animation. Check browser storage space.")}});
+  renderAnimationLibrary();
+  $("#visualizer-style").addEventListener("change",e=>{const art=$("#album-art"),mode=e.target.value;art.dataset.visualizer=mode;["mirror","pulse","wave"].forEach(x=>art.classList.toggle("visualizer-"+x,mode===x));localStorage.setItem("keypanel-visualizer-style",mode)});
+  const savedVisualizer=localStorage.getItem("keypanel-visualizer-style")||"winamp";$("#visualizer-style").value=savedVisualizer;$("#visualizer-style").dispatchEvent(new Event("change"));
   function startMediaPolling(){if(mediaPollTimer)clearInterval(mediaPollTimer);send({type:"media.get"});mediaPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.get"})},2500)}
   function openSettings(){$("#settings-modal").classList.add("open")}
   $("#open-settings").addEventListener("click",openSettings);$("#settings-top").addEventListener("click",openSettings);$("#close-settings").addEventListener("click",()=>$("#settings-modal").classList.remove("open"));
