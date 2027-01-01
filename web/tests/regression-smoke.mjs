@@ -39,7 +39,7 @@ assert.ok(js.includes('else if(msg.type==="ok"||msg.type==="error")handleCommand
 assert.ok(js.includes("const pendingCommands=new Map()"), "Phone Web App must track pending command acknowledgements");
 assert.ok(js.includes('data.type==="mouse.move"&&data.diagnostic===true'), "Mouse motion diagnostics must be throttled");
 assert.ok(js.includes("No Windows acknowledgement for"), "Missing Companion replies must be visible on the phone");
-assert.ok(cs.includes('var requestId = root.TryGetProperty("requestId"'), "Companion must read command correlation IDs");
+assert.ok(cs.includes('requestId = root.TryGetProperty("requestId"'), "Companion must read command correlation IDs");
 assert.ok(cs.includes('new { type = "ok", requestId }'), "Companion must echo command acknowledgements");
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
 
