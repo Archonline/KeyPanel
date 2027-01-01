@@ -142,8 +142,10 @@ internal static class Program
                 "else{Set-NetFirewallRule -DisplayName $r.Name -Enabled True -Direction Inbound -Action Allow -Profile Private -ErrorAction Stop | Out-Null}}\"");
 
             using (var key = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(SetupRegistryPath))
+            {
                 key.SetValue(SetupRegistryValue, SetupVersion, Microsoft.Win32.RegistryValueKind.DWord);
                 key.SetValue(TlsThumbprintValue, certificate.Thumbprint ?? "", Microsoft.Win32.RegistryValueKind.String);
+            }
 
             var executable = Environment.ProcessPath;
             if (!string.IsNullOrWhiteSpace(executable))
