@@ -210,7 +210,7 @@
     if(visualizerPollTimer)clearInterval(visualizerPollTimer);
     send({type:"media.get"});
     mediaPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.get"})},2000);
-    visualizerPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.visualizer.get"})},70);
+    visualizerPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.visualizer.get"})},120);
   }
   function drawSpectrum(values){
     const canvas=$("#visualizer-canvas");if(!canvas)return;
