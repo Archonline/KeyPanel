@@ -3,7 +3,8 @@
   const $$ = (s) => [...document.querySelectorAll(s)];
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
   const settings = JSON.parse(localStorage.getItem("keypanel-web-settings") || "{}");
-  $("#pc-address").value = settings.host || window.location.hostname;
+  const packagedAndroid = window.location.hostname === "appassets.androidplatform.net" || window.location.protocol === "file:";
+  $("#pc-address").value = settings.host || (packagedAndroid ? "" : window.location.hostname);
   // Remove any PIN saved by older versions and require it again after reload.
   if (settings.pin) localStorage.setItem("keypanel-web-settings", JSON.stringify({host:settings.host || "",port:settings.port || "8765"}));
   $("#pc-pin").value = "";
