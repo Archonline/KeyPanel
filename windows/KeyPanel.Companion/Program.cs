@@ -776,7 +776,7 @@ static class Native {
         return true;
     }
     public static void Media(int vk) { KeyEvent((ushort)vk); KeyEvent((ushort)vk,true); }
-    public static void Move(int dx,int dy) { if(dx==0&&dy==0)return; var input=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dx=dx,dy=dy,dwFlags=0x0001 } } }; SendInput(1,new[]{input},Marshal.SizeOf<INPUT>()); }
+    public static void Move(int dx,int dy) { if(dx==0&&dy==0)return; if(GetCursorPos(out var p) && SetCursorPos(p.X+dx,p.Y+dy))return; var input=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dx=dx,dy=dy,dwFlags=0x0001 } } }; SendInput(1,new[]{input},Marshal.SizeOf<INPUT>()); }
     static void Mouse(uint flag,int data=0) { var x=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dwFlags=flag,mouseData=(uint)data } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
     public static void Click(string? b) { var (down,up)=b=="right"?(8u,16u):(2u,4u); Mouse(down); Mouse(up); }
     public static void Scroll(int d) => Mouse(0x0800,d);
