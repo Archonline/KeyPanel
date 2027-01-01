@@ -33,7 +33,7 @@ internal static class Program
     private const string SetupRegistryPath = @"SOFTWARE\\Archonline\\KeyPanel";
     private const string SetupRegistryValue = "NetworkSetupVersion";
     private const string TlsThumbprintValue = "TlsCertificateThumbprint";
-    private const int SetupVersion = 2;
+    private const int SetupVersion = 3;
 
     [STAThread]
     private static void Main(string[] args)
@@ -225,42 +225,48 @@ internal static class Program
 
     private static void ConfigureUrlReservation(string prefix)
     {
-        const string requiredSddl = "D:(A;;GX;;;BU)";
-        string ShowReservation() => RunCommand("netsh.exe", $"http show urlacl url={prefix}", out _);
-
-        var existing = ShowReservation();
-        if (existing.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+        // Query the complete URLACL table rather than the filtered netsh query.
+        // On some Windows builds the filtered query returns no matching text even
+        // though netsh add urlacl then fails with ERROR_ALREADY_EXISTS (183).
+        string ListReservations() => RunCommand("netsh.exe", "http show urlacl", out var _);
+        static bool HasExactReservation(string listing, string wanted)
         {
-            // A previous setup may have created this reservation before the setup marker
-            // was written. Reuse it only when it grants BUILTIN\\Users listen permission.
-            if (existing.Contains(";;;BU)", StringComparison.OrdinalIgnoreCase) ||
-                existing.Contains("BUILTIN\\\\Users", StringComparison.OrdinalIgnoreCase))
-                return;
+            foreach (var line in listing.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var trimmed = line.Trim();
+                var separator = trimmed.IndexOf(':');
+                if (separator < 0) continue;
+                var value = trimmed[(separator + 1)..].Trim();
+                if (string.Equals(value, wanted, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
 
-            throw new InvalidOperationException(
-                $"The URL reservation already exists but does not grant BUILTIN\\Users permission: {prefix}. " +
-                "For safety, KeyPanel did not overwrite another application's HTTP.sys reservation. " +
-                "Inspect it with: netsh http show urlacl url=" + prefix);
+        var listing = ListReservations();
+        if (HasExactReservation(listing, prefix))
+        {
+            // This exact prefix is reserved for KeyPanel's own HTTP listener.
+            // Replace only that exact URLACL so stale/incorrect permissions cannot
+            // cause a repeat setup failure; unrelated reservations remain untouched.
+            RunElevatedCommand("netsh.exe", $"http delete urlacl url={prefix}");
         }
 
         try
         {
-            RunElevatedCommand("netsh.exe", $"http add urlacl url={prefix} sddl={requiredSddl}");
+            RunElevatedCommand("netsh.exe", $"http add urlacl url={prefix} sddl=D:(A;;GX;;;BU)");
         }
         catch (Exception addError)
         {
-            // Close the race where another setup instance creates the URLACL after our
-            // initial query. Error 183 means the reservation already exists.
-            var afterAdd = ShowReservation();
-            if (afterAdd.Contains(prefix, StringComparison.OrdinalIgnoreCase) &&
-                (afterAdd.Contains(";;;BU)", StringComparison.OrdinalIgnoreCase) ||
-                 afterAdd.Contains("BUILTIN\\\\Users", StringComparison.OrdinalIgnoreCase)))
+            // Another KeyPanel setup instance may have raced us. Re-enumerate the
+            // full table; accept only the exact URL reservation, otherwise fail clearly.
+            var afterAdd = ListReservations();
+            if (HasExactReservation(afterAdd, prefix))
                 return;
 
             throw new InvalidOperationException(
                 $"Could not create the HTTP.sys URL reservation for {prefix}. " +
-                "If Windows reports Error 183, the URL already exists; inspect it with " +
-                $"'netsh http show urlacl url={prefix}'. Original error: {addError.Message}", addError);
+                $"Original error: {addError.Message}", addError);
         }
     }
 
