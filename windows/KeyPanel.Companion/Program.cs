@@ -438,7 +438,7 @@ internal static class Program
                     else if (type == "app.launch")
                     {
                         var app = root.GetProperty("app").GetString() ?? "";
-                        var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "settings" => "ms-settings:", _ => "" };
+                        var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "settings" => "ms-settings:", "terminal" => "wt.exe", _ => "" };
                         if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok" });
                     }
