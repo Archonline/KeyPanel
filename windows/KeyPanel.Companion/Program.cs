@@ -22,6 +22,10 @@ internal static class Program
     private static ToolStripMenuItem? _statusItem;
     private static CancellationTokenSource _shutdown = new();
     private static readonly Dictionary<string, string> _installedShortcuts = new(StringComparer.Ordinal);
+    private sealed class AuthWindow { public int Failures; public DateTime LockedUntilUtc; public DateTime LastAttemptUtc; }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AuthWindow> _authWindows = new();
+    private static int _activeSockets;
+    private const int MaxConcurrentSockets = 3;
 
     private const string SetupRegistryPath = @"SOFTWARE\\Archonline\\KeyPanel";
     private const string SetupRegistryValue = "NetworkSetupVersion";
@@ -267,7 +271,12 @@ internal static class Program
             var bytes = output.ToArray();
             var ext = Path.GetExtension(path).ToLowerInvariant();
             context.Response.ContentType = ext switch { ".html" => "text/html; charset=utf-8", ".css" => "text/css; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".json" or ".webmanifest" => "application/manifest+json", ".svg" => "image/svg+xml", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".ico" => "image/x-icon", _ => "application/octet-stream" };
-            context.Response.Headers["Cache-Control"] = "no-cache";
+            context.Response.Headers["Cache-Control"] = "no-store";
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["X-Frame-Options"] = "DENY";
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+            context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
             context.Response.ContentLength64 = bytes.Length;
             context.Response.OutputStream.Write(bytes, 0, bytes.Length);
             context.Response.Close();
@@ -328,6 +337,10 @@ internal static class Program
             {
                 var context = await _listener.GetContextAsync();
                 if (!context.Request.IsWebSocketRequest) { context.Response.StatusCode = 400; context.Response.Close(); continue; }
+                if (!IsTrustedLanAddress(context.Request.RemoteEndPoint?.Address) || !IsAllowedOrigin(context.Request))
+                { context.Response.StatusCode = 403; context.Response.Close(); continue; }
+                if (Interlocked.Increment(ref _activeSockets) > MaxConcurrentSockets)
+                { Interlocked.Decrement(ref _activeSockets); context.Response.StatusCode = 429; context.Response.Close(); continue; }
                 _ = Handle(context, _pin);
             }
             catch (HttpListenerException) { break; }
@@ -335,13 +348,54 @@ internal static class Program
         }
     }
 
+    private static bool IsTrustedLanAddress(IPAddress? address)
+    {
+        if (address is null) return false;
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (IPAddress.IsLoopback(address)) return true;
+        var b = address.GetAddressBytes();
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        return address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal;
+    }
+
+    private static bool IsAllowedOrigin(HttpListenerRequest request)
+    {
+        var origin = request.Headers["Origin"];
+        return !string.IsNullOrWhiteSpace(origin) &&
+               Uri.TryCreate(origin, UriKind.Absolute, out var parsed) &&
+               (parsed.Scheme == "http" || parsed.Scheme == "https") &&
+               string.Equals(parsed.Host, request.Url?.Host, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryAuthenticate(string remoteKey, string suppliedPin, string expectedPin)
+    {
+        var window = _authWindows.GetOrAdd(remoteKey, _ => new AuthWindow());
+        lock (window)
+        {
+            var now = DateTime.UtcNow;
+            if (window.LockedUntilUtc > now) return false;
+            if ((now - window.LastAttemptUtc).TotalMinutes > 10) window.Failures = 0;
+            window.LastAttemptUtc = now;
+            var supplied = Encoding.UTF8.GetBytes(suppliedPin ?? "");
+            var expected = Encoding.UTF8.GetBytes(expectedPin);
+            var valid = supplied.Length == expected.Length && CryptographicOperations.FixedTimeEquals(supplied, expected);
+            if (valid) { window.Failures = 0; window.LockedUntilUtc = DateTime.MinValue; return true; }
+            if (++window.Failures >= 5) { window.LockedUntilUtc = now.AddMinutes(10); window.Failures = 0; }
+            return false;
+        }
+    }
+
     private static async Task Handle(HttpListenerContext context, string pin)
     {
         WebSocket socket;
         try { socket = (await context.AcceptWebSocketAsync(null)).WebSocket; }
-        catch { context.Response.Abort(); return; }
+        catch { Interlocked.Decrement(ref _activeSockets); context.Response.Abort(); return; }
         using (socket)
         {
+            try
+            {
+            var remoteKey = context.Request.RemoteEndPoint?.Address.ToString() ?? "unknown";
             var buffer = new byte[8192];
             var authenticated = false;
             while (socket.State == WebSocketState.Open)
@@ -362,8 +416,9 @@ internal static class Program
                     var type = root.TryGetProperty("type", out var t) ? t.GetString() : "";
                     if (!authenticated)
                     {
-                        authenticated = type == "auth" && root.TryGetProperty("pin", out var p) && p.GetString() == pin;
-                        await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN" });
+                        var suppliedPin = type == "auth" && root.TryGetProperty("pin", out var p) ? p.GetString() ?? "" : "";
+                        authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
+                        await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
@@ -436,6 +491,8 @@ internal static class Program
                 catch (Exception ex) { await Send(socket, new { type = "error", message = ex.Message }); }
             }
             SetStatus("KeyPanel Companion — listening for phone");
+            }
+            finally { Interlocked.Decrement(ref _activeSockets); }
         }
     }
 
