@@ -46,7 +46,7 @@ assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk,
 
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.01-input-diagnostics-3"'), "Web App must identify its deployed build");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-standby-studio-1"'), "Web App must identify its deployed build");
 assert.ok(js.includes('$$("[data-browser-hotkey]").forEach'), "Browser hotkey initialization must use the all-matches selector");
 assert.ok(!/(?<!\$)\$\("\[data-browser-hotkey\]"\)\.forEach/.test(js), "Single-element querySelector must not be used as an array forEach");
 assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
