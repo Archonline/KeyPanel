@@ -68,7 +68,25 @@
   function renderSurfaceMacros(target){const host=$("#"+target+"-macros");host.replaceChildren();(surfaceMacros[target]||[]).forEach((m,i)=>{const b=document.createElement("button");b.className="surface-macro "+m.color;b.type="button";const icon=document.createElement("span"),title=document.createElement("b");icon.textContent=m.icon;title.textContent=m.label;b.append(icon,title);b.addEventListener("click",()=>runMacro(m));b.addEventListener("contextmenu",e=>{e.preventDefault();openMacro(i,target)});host.append(b)});if(!surfaceMacros[target]?.length){const hint=document.createElement("span");hint.className="surface-empty";hint.textContent="Add a shortcut or macro for quick access.";host.append(hint)}}
   function moveMacro(from,to){if(from<0||to<0||from>=macros.length||to>=macros.length||from===to)return;const [item]=macros.splice(from,1);macros.splice(to,0,item);persistMacros();renderMacros()}
   function renderMacros(){const g=$("#macro-grid");g.replaceChildren();g.classList.toggle("editing",editMode);macros.forEach((m,i)=>{const b=document.createElement("button");b.className="macro-card "+m.color;b.type="button";b.dataset.macroIndex=String(i);const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=m.icon;const title=document.createElement("b");title.textContent=m.label;const sub=document.createElement("small");sub.textContent=editMode?"Tap to edit · use arrows to arrange":(m.sub||m.command||"Custom action");b.append(icon,title,sub);if(editMode){const controls=document.createElement("span");controls.className="macro-order-controls";const up=document.createElement("span");up.textContent="▲";up.title="Move left / up";const down=document.createElement("span");down.textContent="▼";down.title="Move right / down";up.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i-1)});down.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i+1)});controls.append(up,down);b.append(controls)}b.addEventListener("click",()=>editMode?openMacro(i):runMacro(m));b.addEventListener("contextmenu",e=>{e.preventDefault();openMacro(i)});b.draggable=editMode;b.addEventListener("dragstart",e=>{if(!editMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="move"});b.addEventListener("dragover",e=>{if(editMode)e.preventDefault()});b.addEventListener("drop",e=>{if(!editMode)return;e.preventDefault();moveMacro(Number(e.dataTransfer.getData("text/plain")),i)});g.append(b)});$("#deck-count").textContent=macros.length+" ACTIONS"}
-  function runMacro(m){if(m.action==="media")send({type:"media",action:m.media});else if(m.action==="app.launch")send({type:"app.launch",app:m.app});else if(m.action==="pc.lock")send({type:"pc.lock"});else if(m.action==="pc.explorer")send({type:"pc.explorer"});else if(m.action==="pc.taskManager")send({type:"pc.taskManager"});else if(m.action==="hotkey")send({type:"hotkey",combo:m.command});logCommand("Triggered "+m.label)}
+  function runMacro(m){
+    if(m.action==="media")send({type:"media",action:m.media});
+    else if(m.action==="app.launch"){
+      const app=String(m.app||"").toLowerCase();
+      const direct=["notepad","calculator","paint","settings","terminal"];
+      if(direct.includes(app))send({type:"app.launch",app});
+      else{
+        const aliases=app==="obs"?["obs","streamlabs"]:app==="code"?["visual studio code","vs code","code"]: [app];
+        const match=currentApps.find(item=>aliases.some(alias=>(item.name||"").toLowerCase().includes(alias)));
+        if(match)send({type:"app.open",id:match.id});
+        else{requestApps();notify("Could not find "+(m.app||"the app")+" in the Windows Start Menu. Refresh Installed Apps and check that it is installed.");}
+      }
+    }
+    else if(m.action==="pc.lock")send({type:"pc.lock"});
+    else if(m.action==="pc.explorer")send({type:"pc.explorer"});
+    else if(m.action==="pc.taskManager")send({type:"pc.taskManager"});
+    else if(m.action==="hotkey")send({type:"hotkey",combo:m.command});
+    logCommand("Triggered "+m.label);
+  }
   function openMacro(i=-1,target="deck"){macroTarget="deck";editIndex=i;const m=i<0?{label:"",icon:"⚡",color:"cyan",action:"hotkey",command:""}:macros[i];$("#macro-modal-title").textContent=i<0?"Add macro":"Edit Control Space macro";$("#macro-label").value=m.label;$("#macro-icon").value=m.icon;$("#macro-color").value=m.color;$("#macro-type").value=m.action==="media"?"media":m.action==="app.launch"?"app":m.action==="pc.lock"?"lock":m.action==="pc.explorer"?"explorer":"hotkey";$("#macro-command").value=m.command||m.media||m.app||"";$("#macro-delete").style.display=i<0?"none":"block";$("#macro-modal").classList.add("open")}
   function notify(message){const el=$("#toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
   function setConnected(value,host=""){
