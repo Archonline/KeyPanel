@@ -437,6 +437,7 @@ internal static class Program
                     using var doc = JsonDocument.Parse(ms.ToArray());
                     var root = doc.RootElement;
                     var type = root.TryGetProperty("type", out var t) ? t.GetString() : "";
+                    var requestId = root.TryGetProperty("requestId", out var requestIdValue) ? requestIdValue.GetString() : null;
                     if (!authenticated)
                     {
                         var suppliedPin = type == "auth" && root.TryGetProperty("pin", out var p) ? p.GetString() ?? "" : "";
@@ -446,21 +447,21 @@ internal static class Program
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
-                    if (type == "pc.lock") { Native.Lock(); await Send(socket, new { type = "ok" }); }
-                    else if (type == "pc.taskManager") { Native.Launch("taskmgr.exe"); await Send(socket, new { type = "ok" }); }
-                    else if (type == "pc.explorer") { Native.Launch("explorer.exe"); await Send(socket, new { type = "ok" }); }
+                    if (type == "pc.lock") { Native.Lock(); await Send(socket, new { type = "ok", requestId }); }
+                    else if (type == "pc.taskManager") { Native.Launch("taskmgr.exe"); await Send(socket, new { type = "ok", requestId }); }
+                    else if (type == "pc.explorer") { Native.Launch("explorer.exe"); await Send(socket, new { type = "ok", requestId }); }
                     else if (type == "app.launch")
                     {
                         var app = root.GetProperty("app").GetString() ?? "";
                         var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "settings" => "ms-settings:", "terminal" => "wt.exe", _ => "" };
                         if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
-                        Native.Launch(executable); await Send(socket, new { type = "ok" });
+                        Native.Launch(executable); await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "hotkey")
                     {
                         var combo = root.TryGetProperty("combo", out var comboValue) ? comboValue.GetString() ?? "" : "";
-                        if (combo.Length > 64 || !Native.Hotkey(combo)) { await Send(socket, new { type = "error", message = "Unsupported keyboard shortcut" }); continue; }
-                        await Send(socket, new { type = "ok" });
+                        if (combo.Length > 64 || !Native.Hotkey(combo)) { await Send(socket, new { type = "error", requestId, message = "Windows rejected shortcut " + combo + ". Win32 error " + Marshal.GetLastWin32Error() + "; Companion session " + Process.GetCurrentProcess().SessionId + "." }); continue; }
+                        await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "app.list")
                     {
@@ -492,24 +493,26 @@ internal static class Program
                     else if (type == "key.tap")
                     {
                         var key = root.GetProperty("key").GetString() ?? "";
-                        if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Windows did not accept key input: " + (key.Length > 32 ? "invalid key name" : key) + ". Check that the Companion is running in the same Windows session and is not blocked by an elevated target app." }); continue; }
-                        await Send(socket, new { type = "ok" });
+                        if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", requestId, message = "Windows did not accept key input: " + (key.Length > 32 ? "invalid key name" : key) + ". Win32 error " + Marshal.GetLastWin32Error() + "; Companion Windows session " + Process.GetCurrentProcess().SessionId + ". An elevated target app or non-interactive session can block input." }); continue; }
+                        await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "mouse.move")
                     {
-                        // High-frequency pointer motion is intentionally fire-and-forget.
-                        // A reply for every frame congests the same WebSocket used by keys/macros.
-                        if (!Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32())) { await Send(socket, new { type = "error", message = "Windows rejected mouse movement. The Companion could not move the desktop cursor." }); }
+                        // Movement is acknowledged only on a throttled diagnostic frame to avoid flooding the phone.
+                        if (!Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32()))
+                            await Send(socket, new { type = "error", requestId, message = "Windows rejected mouse movement. Win32 error " + Marshal.GetLastWin32Error() + "; Companion session " + Process.GetCurrentProcess().SessionId + "." });
+                        else if (requestId is not null)
+                            await Send(socket, new { type = "ok", requestId, message = "Windows accepted cursor movement." });
                     }
                     else if (type == "mouse.click")
                     {
-                        if (!Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left")) { await Send(socket, new { type = "error", message = "Windows rejected the mouse click." }); continue; }
-                        await Send(socket, new { type = "ok" });
+                        if (!Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left")) { await Send(socket, new { type = "error", requestId, message = "Windows rejected the mouse click. Win32 error " + Marshal.GetLastWin32Error() + "; Companion session " + Process.GetCurrentProcess().SessionId + "." }); continue; }
+                        await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "mouse.scroll")
                     {
-                        if (!Native.Scroll(root.GetProperty("delta").GetInt32())) { await Send(socket, new { type = "error", message = "Windows rejected the scroll input." }); continue; }
-                        await Send(socket, new { type = "ok" });
+                        if (!Native.Scroll(root.GetProperty("delta").GetInt32())) { await Send(socket, new { type = "error", requestId, message = "Windows rejected the scroll input. Win32 error " + Marshal.GetLastWin32Error() + "; Companion session " + Process.GetCurrentProcess().SessionId + "." }); continue; }
+                        await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "media.get")
                     {
@@ -523,8 +526,8 @@ internal static class Program
                     {
                         var action = root.GetProperty("action").GetString() ?? "";
                         var ok = await ExecuteMediaAction(action);
-                        if (!ok) { await Send(socket, new { type = "error", message = "No active media session or unsupported media action." }); continue; }
-                        await Send(socket, new { type = "ok" });
+                        if (!ok) { await Send(socket, new { type = "error", requestId, message = "Media control failed: no controllable Windows media session and the media-key fallback was rejected. Win32 error " + Marshal.GetLastWin32Error() + "." }); continue; }
+                        await Send(socket, new { type = "ok", requestId });
                     }
                     else await Send(socket, new { type = "error", message = "Unknown command" });
                 }
