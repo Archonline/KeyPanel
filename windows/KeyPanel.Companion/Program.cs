@@ -150,49 +150,52 @@ internal static class Program
 
     private static void StartWebAppServer()
     {
-        var webRoot = Path.Combine(AppContext.BaseDirectory, "web");
+        // Always use the frontend embedded in THIS Companion build.
+        // Do not trust an old adjacent web folder or a previous extraction.
+        var assembly = typeof(Program).Assembly;
+        var resources = assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith("KeyPanel.Web.", StringComparison.Ordinal))
+            .ToArray();
 
-        // The Web UI is embedded in the Companion as a fallback. This keeps
-        // the desktop app usable even when someone extracts or copies only the EXE.
-        if (!Directory.Exists(webRoot) || !File.Exists(Path.Combine(webRoot, "index.html")))
+        var buildId = assembly.ManifestModule.ModuleVersionId.ToString("N");
+        var webRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "KeyPanel", "web", buildId);
+
+        try
         {
-            try
+            if (resources.Length > 0)
             {
-                var resources = typeof(Program).Assembly.GetManifestResourceNames()
-                    .Where(name => name.StartsWith("KeyPanel.Web.", StringComparison.Ordinal))
-                    .ToArray();
-                if (resources.Length > 0)
+                Directory.CreateDirectory(webRoot);
+                foreach (var resourceName in resources)
                 {
-                    webRoot = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "KeyPanel", "web");
-                    Directory.CreateDirectory(webRoot);
-                    var assembly = typeof(Program).Assembly;
-                    foreach (var resourceName in resources)
-                    {
-                        var fileName = resourceName["KeyPanel.Web.".Length..];
-                        if (string.IsNullOrWhiteSpace(fileName)) continue;
-                        using var input = assembly.GetManifestResourceStream(resourceName);
-                        if (input is null) continue;
-                        var destination = Path.Combine(webRoot, fileName);
-                        using var output = File.Create(destination);
-                        input.CopyTo(output);
-                    }
+                    var fileName = resourceName["KeyPanel.Web.".Length..];
+                    if (string.IsNullOrWhiteSpace(fileName)) continue;
+                    using var input = assembly.GetManifestResourceStream(resourceName);
+                    if (input is null) continue;
+                    var destination = Path.Combine(webRoot, fileName);
+                    using var output = File.Create(destination);
+                    input.CopyTo(output);
                 }
             }
-            catch (Exception ex)
+            else
             {
-                SetStatus("KeyPanel Companion — Web UI extraction failed");
-                MessageBox.Show("KeyPanel could not extract its embedded Web App files.\\r\\n\\r\\n" + ex.Message,
-                    "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                // Development fallback only; release builds must embed the Web App.
+                webRoot = Path.Combine(AppContext.BaseDirectory, "web");
             }
+        }
+        catch (Exception ex)
+        {
+            SetStatus("KeyPanel Companion — Web UI extraction failed");
+            MessageBox.Show("KeyPanel could not extract the Web App bundled with this Companion.\\r\\n\\r\\n" + ex.Message,
+                "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
         }
 
         if (!Directory.Exists(webRoot) || !File.Exists(Path.Combine(webRoot, "index.html")))
         {
             MessageBox.Show(
-                "The KeyPanel Web App files are missing. Reinstall or extract the complete KeyPanel package, keeping the web folder beside KeyPanel.Companion.exe.",
+                "This KeyPanel Companion build does not contain a complete Web App. Download the latest KeyPanel-Complete package.",
                 "KeyPanel Web App unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
             SetStatus("KeyPanel Companion — Web App files missing");
             return;
@@ -210,11 +213,11 @@ internal static class Program
         }
         catch (HttpListenerException ex)
         {
-            SetStatus("KeyPanel Companion — Web App failed");
+            SetStatus("KeyPanel Companion — Web App failed to start");
             MessageBox.Show(
                 "KeyPanel could not start its local Web App on port " + WebPort +
-                ". Close any other app using this port, then restart KeyPanel Companion.\r\n\r\n" + ex.Message,
-                "KeyPanel Web App startup error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ". Run Install-KeyPanel-Receiver.ps1 once as Administrator to register the local Web App and receiver URL permissions, then restart KeyPanel Companion.\\r\\n\\r\\n" + ex.Message,
+                "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -283,7 +286,9 @@ internal static class Program
                 ".ico" => "image/x-icon",
                 _ => "application/octet-stream"
             };
-            context.Response.Headers["Cache-Control"] = "no-cache";
+            context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+            context.Response.Headers["Pragma"] = "no-cache";
+            context.Response.Headers["Expires"] = "0";
             await using var stream = File.OpenRead(file);
             context.Response.ContentLength64 = stream.Length;
             await stream.CopyToAsync(context.Response.OutputStream);
