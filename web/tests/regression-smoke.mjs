@@ -42,6 +42,10 @@ assert.ok(js.includes("No Windows acknowledgement for"), "Missing Companion repl
 assert.ok(cs.includes('requestId = root.TryGetProperty("requestId"'), "Companion must read command correlation IDs");
 assert.ok(cs.includes('new { type = "ok", requestId }'), "Companion must echo command acknowledgements");
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.01-input-diagnostics-1"'), "Web App must identify its deployed build");
+assert.ok(cs.includes('buildId = "2027.01.01-input-diagnostics-1"'), "Companion must identify its deployed build");
+assert.ok(cs.includes('new { type = "ok", requestId, message = "Launching app" }'), "App launch acknowledgement must be correlated");
+
 
 assert.ok(js.includes("let scrollRemainder=0"), "High-resolution scroll input must be accumulated");
 assert.ok(js.includes("Math.trunc(scrollRemainder/120)*120"), "Windows wheel messages must use 120-unit increments");
