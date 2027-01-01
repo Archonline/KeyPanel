@@ -132,26 +132,21 @@
     const net=m.network||[];const pick=kind=>net.find(n=>n.kind===kind);
     for(const [kind,prefix] of [["Ethernet","eth"],["Wi-Fi","wifi"]]){const n=pick(kind);$("#"+prefix+"-down").textContent=n?.downloadMbps==null?"—":Number(n.downloadMbps).toFixed(2);$("#"+prefix+"-up").textContent=n?.uploadMbps==null?"—":Number(n.uploadMbps).toFixed(2)}
     const batteries=m.peripheralBatteries||[];
-    const batteryTiles=$("#battery-tiles");
-    batteryTiles.replaceChildren();
-    if(batteries.length){
-      batteries.forEach((device,index)=>{
-        const tile=document.createElement("div");
-        const title=document.createElement("b");
-        const level=document.createElement("strong");
-        const name=(device.name||device.id||("Battery device "+(index+1))).replace(/\\s+/g," ").trim();
-        title.textContent=name;
-        level.textContent=device.levelPercent==null?"Level unavailable":device.levelPercent+"%";
-        tile.append(title,level);
-        batteryTiles.append(tile);
-      });
-      $("#battery-note").textContent="Battery levels are shown only when Windows exposes both remaining and full-charge capacity. Some devices or drivers do not provide this data.";
-    }else{
-      const empty=document.createElement("div");
-      empty.textContent="No supported peripheral battery endpoints reported by Windows.";
-      batteryTiles.append(empty);
-      $("#battery-note").textContent="Bluetooth, USB and HID peripherals appear here when Windows exposes a readable battery percentage.";
-    }
+    const batteryTiles=$("#battery-tiles"); batteryTiles.replaceChildren();
+    const allBatteries=[{name:m.laptopBattery?.name||"Laptop battery",levelPercent:m.laptopBattery?.levelPercent,status:m.laptopBattery?.status||"Not reported"},...batteries];
+    allBatteries.forEach((device,index)=>{
+      const tile=document.createElement("div"),title=document.createElement("b"),level=document.createElement("strong");
+      title.textContent=(device.name||device.id||("Battery device "+(index+1))).replace(/\\s+/g," ").trim();
+      level.textContent=device.levelPercent==null?"Level unavailable":device.levelPercent+"%";
+      tile.append(title,level);
+      if(device.status){const status=document.createElement("small");status.textContent=device.status;tile.append(status)}
+      batteryTiles.append(tile);
+    });
+    $("#battery-note").textContent="Laptop battery uses Windows power status. Wireless peripherals appear when their firmware and Windows driver expose a battery percentage.";
+    const idle=Math.max(0,Number(m.pcIdleSeconds)||0);
+    $("#pc-idle").textContent=idle<60?Math.floor(idle)+" sec":Math.floor(idle/60)+" min "+Math.floor(idle%60)+" sec";
+    $("#pc-idle-bar").style.width=Math.min(100,idle/300*100)+"%";
+    if($("#standby-pc-idle").checked && idle>=Number($("#standby-pc-idle-delay").value||120) && !$("#standby-screen").classList.contains("show")) showStandby();
     if(m.host){$("#mini-host").textContent=m.host;$("#system-host").textContent=m.host}
   }
   function updateMediaState(m){
