@@ -16,40 +16,20 @@ function Wait-And-Exit {
 function Ensure-UrlReservation {
     param([Parameter(Mandatory=$true)][string]$Prefix)
 
-    # Enumerate all URLACL entries. Filtered netsh queries can miss an existing
-    # reservation on some Windows versions even though add then returns Error 183.
-    $listing = (& netsh.exe http show urlacl 2>&1 | Out-String)
-    $found = $false
-    foreach ($line in ($listing -split "`r?`n")) {
-        if ($line -match '^\s*Reserved URL\s*:\s*(.*?)\s*$' -and
-            [string]::Equals($Matches[1], $Prefix, [StringComparison]::OrdinalIgnoreCase)) {
-            $found = $true
-            break
-        }
-    }
-
-    if ($found) {
-        # Remove only this exact KeyPanel-owned URL prefix, not any broader ACL.
-        $deleteOutput = (& netsh.exe http delete urlacl "url=$Prefix" 2>&1 | Out-String)
-        if ($LASTEXITCODE -ne 0) {
-            throw "Could not refresh the existing KeyPanel URL reservation for $Prefix. $deleteOutput"
-        }
-    }
+    # Delete only the exact KeyPanel URLACL, then recreate it with the required
+    # permission. This avoids depending on localized netsh listing output.
+    $deleteOutput = (& netsh.exe http delete urlacl "url=$Prefix" 2>&1 | Out-String)
+    $deleteCode = $LASTEXITCODE
 
     $addOutput = (& netsh.exe http add urlacl "url=$Prefix" "sddl=D:(A;;GX;;;BU)" 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0) {
-        # A parallel setup may have created it. Confirm by enumerating the full table.
-        $afterAdd = (& netsh.exe http show urlacl 2>&1 | Out-String)
-        $exists = $false
-        foreach ($line in ($afterAdd -split "`r?`n")) {
-            if ($line -match '^\s*Reserved URL\s*:\s*(.*?)\s*$' -and
-                [string]::Equals($Matches[1], $Prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                $exists = $true
-                break
-            }
-        }
-        if (-not $exists) { throw "URL reservation add failed for $Prefix. $addOutput" }
-    }
+    if ($LASTEXITCODE -eq 0) { return }
+
+    $addCode = $LASTEXITCODE
+    $showOutput = (& netsh.exe http show urlacl "url=$Prefix" 2>&1 | Out-String)
+    if ($LASTEXITCODE -eq 0 -and $showOutput -match [regex]::Escape($Prefix) -and
+        ($showOutput -match ';;;BU\)' -or $showOutput -match 'BUILTIN')) { return }
+
+    throw "Could not reset HTTP.sys URL reservation for $Prefix. Delete exit $deleteCode: $deleteOutput Add exit $addCode: $addOutput Reservation query: $showOutput"
 }
 
 try {
