@@ -280,5 +280,3 @@ body.maximized .surface-macros{gap:10px}
 @media(max-width:600px){.visualizer-canvas{height:145px}}
 
 /* Keep a restore affordance visible after the main header is hidden in immersive mode. */
-.restore-workspace{display:none;position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:50;border:1px solid #4a78a7;border-radius:12px;padding:10px 14px;background:#14243a;color:#eaf4ff;font:600 12px 'Space Grotesk';box-shadow:0 8px 24px #0008}
-body.maximized .restore-workspace:not([hidden]){display:block}
