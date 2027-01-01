@@ -64,7 +64,7 @@ internal static class Program
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    "KeyPanel needs one-time administrator permission to configure its local network access (TCP ports 8080 and 8765).\\r\\n\\r\\n" +
+                    "KeyPanel needs one-time administrator permission to configure its secure local network access (TLS and TCP ports 8443 and 8765).\\r\\n\\r\\n" +
                     ex.Message + "\\r\\n\\r\\nKeyPanel will close without changing your firewall settings.",
                     "KeyPanel network setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -82,8 +82,9 @@ internal static class Program
         _statusItem = new ToolStripMenuItem("Status: Starting…") { Enabled = false };
         var showPin = new ToolStripMenuItem("Show pairing PIN", null, (_, _) => ShowPin());
         var copyPin = new ToolStripMenuItem("Copy pairing PIN", null, (_, _) => { Clipboard.SetText(_pin); _tray!.ShowBalloonTip(1800, "KeyPanel", "Pairing PIN copied.", ToolTipIcon.Info); });
+        var exportTls = new ToolStripMenuItem("Export TLS certificate", null, (_, _) => ExportTlsCertificate());
         var openFirewall = new ToolStripMenuItem("Connection help", null, (_, _) => MessageBox.Show(
-            "1. Connect your phone and PC to the same private Wi-Fi network.\\n2. Enter the PC IPv4 address and the pairing PIN in KeyPanel.\\n3. Allow KeyPanel through Windows Firewall on Private networks only.\\n\\nReceiver port: " + Port,
+            "1. Connect your phone and PC to the same private Wi-Fi network.\\n2. Copy the TLS fingerprint from Show pairing PIN into the Android app.\\n3. Enter the PC IPv4 address and six-digit pairing PIN.\\n4. For the browser app, install the exported public certificate on the phone.\\n\\nSecure receiver: wss://<PC-IP>:" + Port + "/keypanel/\\nWeb app: https://<PC-IP>:" + WebPort,
             "KeyPanel connection help", MessageBoxButtons.OK, MessageBoxIcon.Information));
         var lockPc = new ToolStripMenuItem("Lock Windows", null, (_, _) => Native.Lock());
         var taskManager = new ToolStripMenuItem("Open Task Manager", null, (_, _) => Native.Launch("taskmgr.exe"));
@@ -91,7 +92,7 @@ internal static class Program
         var notepad = new ToolStripMenuItem("Open Notepad", null, (_, _) => Native.Launch("notepad.exe"));
         var calculator = new ToolStripMenuItem("Open Calculator", null, (_, _) => Native.Launch("calc.exe"));
         var exit = new ToolStripMenuItem("Exit KeyPanel Companion", null, (_, _) => ExitApp());
-        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, openWeb, new ToolStripSeparator(), showPin, copyPin, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
+        menu.Items.AddRange(new ToolStripItem[] { _statusItem, dashboard, openWeb, new ToolStripSeparator(), showPin, copyPin, exportTls, openFirewall, new ToolStripSeparator(), lockPc, taskManager, explorer, notepad, calculator, new ToolStripSeparator(), exit });
 
         _tray = new NotifyIcon
         {
@@ -191,6 +192,12 @@ internal static class Program
         using var generated = request.CreateSelfSigned(now.AddMinutes(-5), now.AddYears(5));
         using var installed = new X509Certificate2(generated.Export(X509ContentType.Pfx));
         store.Add(installed);
+        using (var roots = new X509Store(StoreName.Root, StoreLocation.LocalMachine))
+        {
+            roots.Open(OpenFlags.ReadWrite);
+            if (!roots.Certificates.Cast<X509Certificate2>().Any(x => string.Equals(x.Thumbprint, installed.Thumbprint, StringComparison.OrdinalIgnoreCase)))
+                roots.Add(installed);
+        }
         return store.Certificates.Find(X509FindType.FindByThumbprint, installed.Thumbprint, false)
             .OfType<X509Certificate2>().First();
     }
@@ -297,7 +304,7 @@ internal static class Program
         {
             _webListener?.Close();
             _webListener = null;
-            MessageBox.Show("The KeyPanel Web host could not start." + Environment.NewLine + Environment.NewLine + ex.Message + Environment.NewLine + Environment.NewLine + "Run Install-KeyPanel-Receiver.ps1 as administrator to configure ports 8765 and 8080, then restart the companion.", "KeyPanel Web host", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("The KeyPanel Web host could not start." + Environment.NewLine + Environment.NewLine + ex.Message + Environment.NewLine + Environment.NewLine + "Run Install-KeyPanel-Receiver.ps1 as administrator to configure TLS and ports 8765 and 8443, then restart the companion.", "KeyPanel Web host", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -342,6 +349,14 @@ internal static class Program
             context.Response.Close();
         }
         catch { try { context.Response.Abort(); } catch { } }
+    }
+
+    private static void ExportTlsCertificate()
+    {
+        if (_tlsCertificate is null) { MessageBox.Show("TLS certificate is not loaded.", "KeyPanel", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "KeyPanel-Companion.cer");
+        File.WriteAllBytes(path, _tlsCertificate.Export(X509ContentType.Cert));
+        MessageBox.Show("Public TLS certificate exported to:\\n" + path + "\\n\\nInstall this certificate on Android only if you want to use the browser-based web app. The native Android app uses fingerprint pinning and does not need certificate installation.", "KeyPanel TLS certificate", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private static void ShowPin() => MessageBox.Show(
