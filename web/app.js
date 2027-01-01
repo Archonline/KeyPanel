@@ -362,7 +362,6 @@
     document.body.classList.toggle("maximized",active);
     $("#maximize-toggle").textContent=active?"⤢":"⛶";
     $("#maximize-toggle").setAttribute("aria-label",active?"Restore normal workspace":"Maximize phone workspace");
-    $("#restore-workspace").hidden=!active;
   }
   async function toggleWorkspace(active){
     setMaximized(active);
@@ -370,7 +369,6 @@
     else if(!active&&document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
   }
   $("#maximize-toggle").addEventListener("click",()=>toggleWorkspace(!document.body.classList.contains("maximized")));
-  $("#restore-workspace").addEventListener("click",()=>toggleWorkspace(false));
   document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&document.body.classList.contains("maximized"))setMaximized(false)});
   $("#apps-edit").addEventListener("click",()=>{appsEditMode=!appsEditMode;$("#apps-edit").textContent=appsEditMode?"✓ Done arranging":"✣ Arrange / Edit";renderApps(currentApps)});
   $("#app-edit-save").addEventListener("click",()=>{const id=$("#app-edit-modal").dataset.appId;appEdits[id]={name:$("#app-edit-name").value.trim(),icon:$("#app-edit-icon").value.trim()||"▣"};localStorage.setItem("keypanel-app-edits",JSON.stringify(appEdits));$("#app-edit-modal").classList.remove("open");renderApps(currentApps)});
