@@ -82,6 +82,9 @@ assert.ok(js.includes("Standby screen uploaded and saved to your library."), "Up
 assert.ok(css.includes(".standby-screen.mode-samurai{background:radial-gradient"), "Samurai standby must use the redesigned cinematic treatment");
 
 assert.ok(cs.includes("private static async Task HandleStandbyApi"), "Windows Companion must provide the shared standby library API");
+assert.ok(cs.includes('request.Url?.AbsolutePath.StartsWith("/api/standby"'), "Companion must route shared standby API requests");
+assert.ok(cs.includes('Access-Control-Allow-Headers'), "Shared library must support cross-origin phone WebView requests");
+assert.ok(cs.includes('JsonSerializerDefaults.Web'), "Shared library API must return camel-case JSON for the Web App");
 assert.ok(cs.includes("X-KeyPanel-PIN"), "Shared standby API must require the pairing PIN");
 assert.ok(cs.includes("12L * 1024 * 1024"), "Shared standby uploads must enforce the 12 MB limit");
 assert.ok(js.includes("async function syncStandbyLibrary()"), "Web App must synchronize the shared standby library");
