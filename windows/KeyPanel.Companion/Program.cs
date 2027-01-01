@@ -440,8 +440,10 @@ internal static class Program
     private static bool IsAllowedOrigin(HttpListenerRequest request)
     {
         var origin = request.Headers["Origin"];
-        return !string.IsNullOrWhiteSpace(origin) &&
-               Uri.TryCreate(origin, UriKind.Absolute, out var parsed) &&
+        // Browser WebSockets always send Origin and must match the TLS host.
+        // Native Android OkHttp clients do not send Origin; they are protected by TLS pinning and PIN auth.
+        if (string.IsNullOrWhiteSpace(origin)) return true;
+        return Uri.TryCreate(origin, UriKind.Absolute, out var parsed) &&
                parsed.Scheme == "https" &&
                string.Equals(parsed.Host, request.Url?.Host, StringComparison.OrdinalIgnoreCase);
     }
