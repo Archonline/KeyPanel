@@ -278,7 +278,7 @@
     if(view==="media")startMediaPolling();else {if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}if(visualizerPollTimer){clearInterval(visualizerPollTimer);visualizerPollTimer=null}}
   }
   document.addEventListener("click",e=>{const button=e.target.closest("[data-view]");if(button)showView(button.dataset.view)});
-  $("[data-browser-hotkey]").forEach(b=>b.addEventListener("click",()=>{send({type:"hotkey",combo:b.dataset.browserHotkey});logCommand("Browser shortcut: "+b.textContent.trim())}));
+  $$("[data-browser-hotkey]").forEach(b=>b.addEventListener("click",()=>{send({type:"hotkey",combo:b.dataset.browserHotkey});logCommand("Browser shortcut: "+b.textContent.trim())}));
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
   $("#edit-toggle").addEventListener("click",()=>{editMode=!editMode;$("#edit-toggle").classList.toggle("editing",editMode);$("#edit-toggle").querySelector("span").textContent=editMode?"Done editing":"Edit deck";renderMacros();notify(editMode?"Tap a tile to edit; use the arrows to arrange tiles.":"Deck layout saved.")});
   $("#profile-select").value=profiles[activeProfile]?activeProfile:"Default";if(!profiles[activeProfile])activeProfile="Default";$("#profile-select").onchange=e=>{const selected=e.target.value;if(!Array.isArray(profiles[selected]))return;activeProfile=selected;macros=profiles[selected].map(m=>({...m}));editMode=false;$("#edit-toggle").classList.remove("editing");$("#edit-toggle").querySelector("span").textContent="Edit deck";persistMacros();renderMacros();logCommand("Loaded "+activeProfile+" profile");notify(activeProfile+" profile loaded.")};
