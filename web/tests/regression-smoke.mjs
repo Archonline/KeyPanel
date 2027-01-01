@@ -69,6 +69,6 @@ assert.ok((html.match(/class="browser-controls"/g)||[]).length >= 2, "Browser ta
 assert.ok(!html.includes('id="restore-workspace"'), "Duplicate restore button must be removed");
 assert.ok(!js.includes('$("#restore-workspace")'), "Maximize restore must use the single topbar toggle");
 
-const mouseView = html.match(/<section class="view" id="view-mouse">([\\s\\S]*?)<\\/section>/)?.[1] || "";
+const mouseView = html.match(/<section class="view" id="view-mouse">([\s\S]*?)<\/section>/)?.[1] || "";
 assert.ok(mouseView.includes('class="browser-controls"'), "Mouse view must contain browser tab controls");
 assert.equal((html.match(/id="maximize-toggle"/g)||[]).length, 1, "Only one maximize/restore toggle may be present");
