@@ -478,14 +478,14 @@ internal static class Program
                     else if (type == "key.tap")
                     {
                         var key = root.GetProperty("key").GetString() ?? "";
-                        if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Unsupported key" }); continue; }
+                        if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Windows did not accept key input: " + (key.Length > 32 ? "invalid key name" : key) + ". Check that the Companion is running in the same Windows session and is not blocked by an elevated target app." }); continue; }
                         await Send(socket, new { type = "ok" });
                     }
                     else if (type == "mouse.move")
                     {
                         // High-frequency pointer motion is intentionally fire-and-forget.
                         // A reply for every frame congests the same WebSocket used by keys/macros.
-                        Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32());
+                        if (!Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32())) { await Send(socket, new { type = "error", message = "Windows rejected mouse movement. The Companion could not move the desktop cursor." }); }
                     }
                     else if (type == "mouse.click")
                     {
