@@ -368,8 +368,6 @@
   $("#standby-mode").value=localStorage.getItem("keypanel-standby-mode")||"clock";
   $("#standby-delay").addEventListener("change",resetIdle);$("#standby-mode").addEventListener("change",()=>{localStorage.setItem("keypanel-standby-mode",$("#standby-mode").value);if($("#standby-screen").classList.contains("show"))showStandby();updateStandbyStudioPreview()});
   function updateStandbyStudioPreview(){const preview=$("#standby-studio-preview");if(!preview)return;const now=new Date();preview.dataset.mode=$("#standby-mode").value;preview.querySelector("strong").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});preview.querySelector("span:last-child").textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"2-digit",month:"long"}).toUpperCase()}
-  let activeStandbyObjectUrl=null;
-  $("#standby-file").addEventListener("change",async e=>{const f=e.target.files?.[0];e.target.value="";if(!f)return;if(!f.type.startsWith("image/")||f.size>12*1024*1024){notify("Choose an image or GIF up to 12 MB.");return}try{const id=crypto.randomUUID();await animationStore("readwrite",s=>s.put({id,name:f.name,blob:f,added:Date.now(),type:f.type}));await renderAnimationLibrary();await applyLibraryAnimation(id);notify("Standby screen uploaded and saved to your library.")}catch{notify("Could not save this image. Check browser storage space.")}});
   ["pointerdown","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{$("#standby-screen").classList.contains("show")?wakeStandby():resetIdle()},{passive:true}));resetIdle();setInterval(()=>{if($("#standby-screen").classList.contains("show"))updateStandby()},1000);
   function setMaximized(active){
     document.body.classList.toggle("maximized",active);
