@@ -133,9 +133,9 @@ internal static class Program
             SetStatus("KeyPanel Companion — receiver failed to start");
             var detail = ex.NativeErrorCode switch
             {
-                5 => "Windows denied permission to register the HTTP listener. Close KeyPanel Companion, then right-click Install-KeyPanel-Receiver.ps1 and choose Run with PowerShell (approve the administrator prompt). This creates the port reservation and a Private-network-only firewall rule.",
+                5 => "Windows denied permission to register the legacy HTTP listener. Close KeyPanel Companion, then run the optional Install-KeyPanel-Receiver.ps1 as Administrator once. It creates only the legacy ws:// port 8765 URL reservation and a Private-network-only firewall rule.",
                 183 or 10048 => "TCP port 8765 is already in use. Close the other KeyPanel Companion instance or identify and stop the program using port 8765, then restart this app.",
-                _ => ex.Message + Environment.NewLine + "Run Install-KeyPanel-Receiver.ps1 as administrator, and check whether another program is using TCP port 8765."
+                _ => ex.Message + Environment.NewLine + "If access is denied, run the optional Install-KeyPanel-Receiver.ps1 as Administrator. Check whether another program is using TCP port 8765."
             };
             MessageBox.Show(
                 "The KeyPanel network receiver could not start." + Environment.NewLine + Environment.NewLine +
