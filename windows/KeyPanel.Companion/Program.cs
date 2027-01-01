@@ -515,6 +515,12 @@ internal static class Program
                         if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok" });
                     }
+                    else if (type == "text.type")
+                    {
+                        var text = root.TryGetProperty("text", out var textValue) ? textValue.GetString() ?? "" : "";
+                        if (text.Length == 0 || text.Length > 2000) { await Send(socket, new { type = "error", message = "Text must contain 1–2,000 characters" }); continue; }
+                        Native.TypeText(text); await Send(socket, new { type = "ok", message = "Text entered" });
+                    }
                     else if (type == "hotkey")
                     {
                         var combo = root.TryGetProperty("combo", out var comboValue) ? comboValue.GetString() ?? "" : "";
@@ -820,6 +826,20 @@ static class Native {
         KeyEvent(key); KeyEvent(key, true);
         foreach (var mod in modifiers.AsEnumerable().Reverse()) KeyEvent(mod, true);
         return true;
+    }
+    public static void TypeText(string text)
+    {
+        const uint KEYEVENTF_KEYUP = 0x0002, KEYEVENTF_UNICODE = 0x0004;
+        foreach (var ch in text)
+        {
+            if (ch == '\r') continue;
+            if (ch == '\n') { KeyEvent(0x0D); KeyEvent(0x0D, true); continue; }
+            if (ch == '\t') { KeyEvent(0x09); KeyEvent(0x09, true); continue; }
+            var down = new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE } } };
+            var up = new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP } } };
+            SendInput(1, new[] { down }, Marshal.SizeOf<INPUT>());
+            SendInput(1, new[] { up }, Marshal.SizeOf<INPUT>());
+        }
     }
     public static void Media(int vk) { KeyEvent((ushort)vk); KeyEvent((ushort)vk,true); }
     public static void Move(int dx,int dy) { if(dx==0&&dy==0)return; var input=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dx=dx,dy=dy,dwFlags=0x0001 } } }; SendInput(1,new[]{input},Marshal.SizeOf<INPUT>()); }
