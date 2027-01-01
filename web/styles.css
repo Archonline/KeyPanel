@@ -278,3 +278,7 @@ body.maximized .surface-macros{gap:10px}
 .visualizer-canvas{display:block;width:min(100%,900px);height:180px;margin:12px auto 18px;border:1px solid #263c5b;border-radius:14px;background:#0b1424;box-shadow:inset 0 0 28px #07101f,0 10px 28px #0005}
 .media-panel{width:100%}
 @media(max-width:600px){.visualizer-canvas{height:145px}}
+
+/* Keep a restore affordance visible after the main header is hidden in immersive mode. */
+.restore-workspace{display:none;position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:50;border:1px solid #4a78a7;border-radius:12px;padding:10px 14px;background:#14243a;color:#eaf4ff;font:600 12px 'Space Grotesk';box-shadow:0 8px 24px #0008}
+body.maximized .restore-workspace:not([hidden]){display:block}
