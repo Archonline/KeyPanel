@@ -101,3 +101,12 @@ assert.ok(js.includes("Animation uploaded and selected in the shared KeyPanel li
 assert.ok(js.includes("socket.bufferedAmount>8192"), "Mouse movement must avoid large stale WebSocket backlogs");
 assert.ok(js.includes("flushMouseMove(true)"), "Mouse pointer release must flush the final movement batch");
 assert.ok(cs.includes("return SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 1;"), "Companion mouse movement must use one relative SendInput call");
+
+
+assert.ok(css.includes(".sidebar{display:none!important}"), "Landscape touch devices must not waste screen width on the desktop sidebar");
+assert.ok(css.includes("grid-template-columns:repeat(6,minmax(0,1fr))!important"), "Landscape phone navigation must expose all six sections");
+assert.ok(css.includes("#view-media>.section-heading{margin-bottom:7px}"), "Landscape Media Center must use the compact player layout");
+assert.ok(css.includes("#view-numpad.active{display:flex;flex-direction:column;align-items:center}"), "Numpad must be centered and scaled for landscape phones");
+assert.ok(css.includes("#view-mouse.active{display:flex;flex-direction:column;align-items:center}"), "Mousepad must be centered when opened");
+assert.ok(css.includes("#view-system{padding-bottom:10px}"), "System Monitor must retain scrollable space above the phone navigation");
+assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))"), "Landscape System Monitor summary must compact into four columns");
