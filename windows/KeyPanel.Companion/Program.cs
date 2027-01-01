@@ -33,7 +33,7 @@ internal static class Program
     private const string SetupRegistryPath = @"SOFTWARE\\Archonline\\KeyPanel";
     private const string SetupRegistryValue = "NetworkSetupVersion";
     private const string TlsThumbprintValue = "TlsCertificateThumbprint";
-    private const int SetupVersion = 3;
+    private const int SetupVersion = 4;
 
     [STAThread]
     private static void Main(string[] args)
