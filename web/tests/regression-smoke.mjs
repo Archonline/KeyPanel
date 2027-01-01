@@ -68,3 +68,7 @@ assert.ok(cs.includes('"CLEAR" => 0x2E'), "Numpad Clear must map to the Windows 
 assert.ok((html.match(/class="browser-controls"/g)||[]).length >= 2, "Browser tab controls must be available on both Deck and Mouse views");
 assert.ok(!html.includes('id="restore-workspace"'), "Duplicate restore button must be removed");
 assert.ok(!js.includes('$("#restore-workspace")'), "Maximize restore must use the single topbar toggle");
+
+const mouseView = html.match(/<section class="view" id="view-mouse">([\\s\\S]*?)<\\/section>/)?.[1] || "";
+assert.ok(mouseView.includes('class="browser-controls"'), "Mouse view must contain browser tab controls");
+assert.equal((html.match(/id="maximize-toggle"/g)||[]).length, 1, "Only one maximize/restore toggle may be present");
