@@ -78,7 +78,13 @@ assert.ok(html.includes('id="remember-pin"'), "Pairing PIN can be remembered wit
 assert.ok(js.includes('keypanel-remembered-pin'), "Remembered PIN must be stored separately and only by opt-in");
 assert.ok(css.includes(".settings-modal{max-height:calc(100dvh - 36px);overflow-y:auto"), "Settings dialog must scroll within the viewport");
 assert.ok(html.includes('id="standby-studio-preview"'), "Settings must include a standby screen studio preview");
-assert.ok(js.includes("Animation uploaded and selected in the shared KeyPanel library."), "Uploaded standby artwork must be saved to the shared animation library");
+assert.ok(js.includes("video/mp4"), "Web App must accept MP4 standby videos");
+assert.ok(js.includes('item.type==="video/mp4"'), "MP4 library items must play as fullscreen standby video");
+assert.ok(html.includes('<option value="media">Image / animation only · no details</option>'), "Standby must offer media-only mode without on-screen details");
+assert.ok(html.includes('id="standby-video"'), "Standby overlay must include a dedicated video surface");
+assert.ok(!html.includes('id="standby-exit"'), "Standby overlay must not show a close button");
+assert.ok(!js.includes('$("#standby-exit")'), "Standby must not bind a close button");
+assert.ok(js.includes("Standby media uploaded and selected in the shared KeyPanel library."), "Uploaded standby media must be saved to the shared library");
 assert.ok(css.includes(".standby-screen.mode-samurai{background:radial-gradient"), "Samurai standby must use the redesigned cinematic treatment");
 
 assert.ok(cs.includes("private static async Task HandleStandbyApi"), "Windows Companion must provide the shared standby library API");
@@ -87,6 +93,7 @@ assert.ok(cs.includes('Access-Control-Allow-Headers'), "Shared library must supp
 assert.ok(cs.includes('JsonSerializerDefaults.Web'), "Shared library API must return camel-case JSON for the Web App");
 assert.ok(cs.includes("X-KeyPanel-PIN"), "Shared standby API must require the pairing PIN");
 assert.ok(cs.includes("12L * 1024 * 1024"), "Shared standby uploads must enforce the 12 MB limit");
+assert.ok(cs.includes('"video/mp4"'), "Companion API must accept MP4 standby uploads");
 assert.ok(js.includes("async function syncStandbyLibrary()"), "Web App must synchronize the shared standby library");
 assert.ok(js.includes("keypanel-standby-selected-id"), "Selected standby artwork must be cached for offline restoration");
 assert.ok(js.includes("Animation uploaded and selected in the shared KeyPanel library."), "Uploads must target the shared Companion library");
