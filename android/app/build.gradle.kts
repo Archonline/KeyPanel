@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val syncKeyPanelWebAssets by tasks.registering(Copy::class) {
@@ -20,7 +19,6 @@ android {
         versionCode = 2
         versionName = "2.1.0"
     }
-    buildFeatures { compose = false }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
