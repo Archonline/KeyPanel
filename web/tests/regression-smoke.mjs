@@ -41,6 +41,8 @@ assert.ok(js.includes('data.type==="mouse.move"&&data.diagnostic===true'), "Mous
 assert.ok(js.includes("No Windows acknowledgement for"), "Missing Companion replies must be visible on the phone");
 assert.ok(cs.includes('requestId = root.TryGetProperty("requestId"'), "Companion must read command correlation IDs");
 assert.ok(cs.includes('new { type = "ok", requestId }'), "Companion must echo command acknowledgements");
+assert.ok(cs.includes("await session.TryPauseAsync()") && cs.includes("await session.TryPlayAsync()"), "Media Center must call explicit play and pause session controls");
+
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
 assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.01-input-diagnostics-1"'), "Web App must identify its deployed build");
 assert.ok(cs.includes('buildId = "2027.01.01-input-diagnostics-1"'), "Companion must identify its deployed build");
