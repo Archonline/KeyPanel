@@ -31,6 +31,10 @@ for (const api of ["SendInput", "GetCursorPos", "SetCursorPos"]) {
   assert.ok(cs.includes(api), "Windows native input API missing: " + api);
 }
 assert.ok(cs.includes("if (!Native.Move("), "Mouse movement failures must be reported");
+assert.ok(cs.includes("private static bool StartReceiver()"), "Receiver startup must report failure");
+assert.ok(cs.includes("private static bool StartWebAppServer()"), "Web App startup must report failure");
+assert.ok(js.includes('$("#dashboard-connection").textContent="Paired · Live telemetry (PIN-authenticated WS)"'), "Connection status must describe the actual non-TLS transport");
+
 assert.ok(js.includes('else if(msg.type==="error")'), "Web App must surface Companion errors");
 assert.ok(!js.includes("Securely paired"), "Plain ws:// must not be labelled secure");
 assert.ok(!js.includes('logCommand("Triggered "+m.label)'), "Macros must not claim success on send attempt");
