@@ -14,6 +14,8 @@ using Windows.Media.Control;
 internal static class Program
 {
     private const int Port = 8765;
+    private const int WebPort = 8080;
+    private static HttpListener? _webListener;
     private static string _pin = "";
     private static HttpListener? _listener;
     private static NotifyIcon? _tray;
@@ -60,6 +62,7 @@ internal static class Program
         };
         _tray.DoubleClick += (_, _) => ShowPin();
         Application.ApplicationExit += (_, _) => StopReceiver();
+        StartWebAppServer();
         StartReceiver();
         Application.Run();
     }
@@ -142,6 +145,114 @@ internal static class Program
         }
         _tray.Text = message.Length > 63 ? message[..63] : message;
         if (_statusItem is not null) _statusItem.Text = message;
+    }
+
+    private static void StartWebAppServer()
+    {
+        var webRoot = Path.Combine(AppContext.BaseDirectory, "web");
+        if (!Directory.Exists(webRoot) || !File.Exists(Path.Combine(webRoot, "index.html")))
+        {
+            MessageBox.Show(
+                "The KeyPanel Web App files are missing. Reinstall or extract the complete KeyPanel package, keeping the web folder beside KeyPanel.Companion.exe.",
+                "KeyPanel Web App unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SetStatus("KeyPanel Companion — Web App files missing");
+            return;
+        }
+
+        _webListener = new HttpListener();
+        _webListener.Prefixes.Add($"http://localhost:{WebPort}/");
+        _webListener.Prefixes.Add($"http://127.0.0.1:{WebPort}/");
+        try
+        {
+            _webListener.Start();
+            _ = ServeWebAppLoop();
+            SetStatus($"KeyPanel Companion — Web App :{WebPort} · receiver :{Port}");
+        }
+        catch (HttpListenerException ex)
+        {
+            SetStatus("KeyPanel Companion — Web App failed");
+            MessageBox.Show(
+                "KeyPanel could not start its local Web App on port " + WebPort +
+                ". Close any other app using this port, then restart KeyPanel Companion.\r\n\r\n" + ex.Message,
+                "KeyPanel Web App startup error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static async Task ServeWebAppLoop()
+    {
+        while (_webListener?.IsListening == true && !_shutdown.IsCancellationRequested)
+        {
+            HttpListenerContext context;
+            try { context = await _webListener.GetContextAsync(); }
+            catch (HttpListenerException) { break; }
+            catch (ObjectDisposedException) { break; }
+            _ = Task.Run(() => ServeWebAppRequest(context));
+        }
+    }
+
+    private static async Task ServeWebAppRequest(HttpListenerContext context)
+    {
+        try
+        {
+            var request = context.Request;
+            if (!IPAddress.IsLoopback(request.RemoteEndPoint?.Address ?? IPAddress.None))
+            {
+                context.Response.StatusCode = 403;
+                context.Response.Close();
+                return;
+            }
+
+            var relative = Uri.UnescapeDataString(request.Url?.AbsolutePath.TrimStart('/') ?? "");
+            if (string.IsNullOrWhiteSpace(relative)) relative = "index.html";
+            if (relative.Contains('\\') || relative.Split('/').Any(part => part == ".."))
+            {
+                context.Response.StatusCode = 400;
+                context.Response.Close();
+                return;
+            }
+
+            var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "web"));
+            var file = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+            if (!file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(file, Path.Combine(root, "index.html"), StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = 403;
+                context.Response.Close();
+                return;
+            }
+            if (!File.Exists(file))
+            {
+                context.Response.StatusCode = 404;
+                context.Response.Close();
+                return;
+            }
+
+            var extension = Path.GetExtension(file).ToLowerInvariant();
+            context.Response.ContentType = extension switch
+            {
+                ".html" => "text/html; charset=utf-8",
+                ".css" => "text/css; charset=utf-8",
+                ".js" => "text/javascript; charset=utf-8",
+                ".json" => "application/json; charset=utf-8",
+                ".webmanifest" => "application/manifest+json",
+                ".svg" => "image/svg+xml",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".ico" => "image/x-icon",
+                _ => "application/octet-stream"
+            };
+            context.Response.Headers["Cache-Control"] = "no-cache";
+            await using var stream = File.OpenRead(file);
+            context.Response.ContentLength64 = stream.Length;
+            await stream.CopyToAsync(context.Response.OutputStream);
+            context.Response.OutputStream.Close();
+        }
+        catch
+        {
+            try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+        }
     }
 
     private static void StartReceiver()
@@ -426,6 +537,7 @@ internal static class Program
     {
         _shutdown.Cancel();
         try { _listener?.Stop(); _listener?.Close(); } catch { }
+        try { _webListener?.Stop(); _webListener?.Close(); } catch { }
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
     }
 }
