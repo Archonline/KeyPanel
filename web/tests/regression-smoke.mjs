@@ -72,3 +72,10 @@ assert.ok(!js.includes('$("#restore-workspace")'), "Maximize restore must use th
 const mouseView = html.match(/<section class="view" id="view-mouse">([\s\S]*?)<\/section>/)?.[1] || "";
 assert.ok(mouseView.includes('class="browser-controls"'), "Mouse view must contain browser tab controls");
 assert.equal((html.match(/id="maximize-toggle"/g)||[]).length, 1, "Only one maximize/restore toggle may be present");
+
+assert.ok(html.includes('id="remember-pin"'), "Pairing PIN can be remembered with explicit opt-in");
+assert.ok(js.includes('keypanel-remembered-pin'), "Remembered PIN must be stored separately and only by opt-in");
+assert.ok(css.includes(".settings-modal{max-height:calc(100dvh - 36px);overflow-y:auto"), "Settings dialog must scroll within the viewport");
+assert.ok(html.includes('id="standby-studio-preview"'), "Settings must include a standby screen studio preview");
+assert.ok(js.includes("Standby screen uploaded and saved to your library."), "Uploaded standby artwork must be saved to the local animation library");
+assert.ok(css.includes(".standby-screen.mode-samurai{background:radial-gradient"), "Samurai standby must use the redesigned cinematic treatment");
