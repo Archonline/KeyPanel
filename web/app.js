@@ -1,8 +1,9 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
+  const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
-  const settings = JSON.parse(localStorage.getItem("keypanel-web-settings") || "{}");
+  const settings = readJSON("keypanel-web-settings", {});
   const packagedAndroid = window.location.hostname === "appassets.androidplatform.net" || window.location.protocol === "file:";
   $("#pc-address").value = settings.host || (packagedAndroid ? "" : window.location.hostname);
   // Remove any PIN saved by older versions and require it again after reload.
@@ -53,7 +54,7 @@
       {label:"Volume",icon:"🔊",sub:"Volume up",color:"green",action:"media",media:"volumeUp"}
     ]
   };
-  let profiles=JSON.parse(localStorage.getItem("keypanel-profiles")||"null");
+  let profiles=readJSON("keypanel-profiles",null);
   if(!profiles){profiles=Object.fromEntries(Object.entries(profilePresets).map(([k,v])=>[k,v.map(m=>({...m}))]));localStorage.setItem("keypanel-profiles",JSON.stringify(profiles))}
   if(profiles&&["Streaming","Coding","Video Editing"].every(k=>Array.isArray(profiles[k]))&&["Streaming","Coding","Video Editing"].every(k=>JSON.stringify(profiles[k])===JSON.stringify(profiles.Default))){profiles=Object.fromEntries(Object.entries(profilePresets).map(([k,v])=>[k,v.map(m=>({...m}))]));localStorage.setItem("keypanel-profiles",JSON.stringify(profiles))}
   let macros=profiles[activeProfile]||profiles.Default;
@@ -118,7 +119,7 @@
   function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||"▣";const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":""):"No Start Menu shortcuts were found on this PC.";}
   function openAppEdit(app){const edit=appEdits[app.id]||{};$("#app-edit-name").value=edit.name||app.name;$("#app-edit-icon").value=edit.icon||"▣";$("#app-edit-modal").dataset.appId=app.id;$("#app-edit-modal").classList.add("open")}
   const snippetKey="keypanel-text-snippets";
-  let snippets=JSON.parse(localStorage.getItem(snippetKey)||"[]");
+  let snippets=readJSON(snippetKey,[]);
   function renderSnippets(){const list=$("#snippet-list");list.replaceChildren();if(!snippets.length){const empty=document.createElement("span");empty.className="library-empty";empty.textContent="No snippets saved yet.";list.append(empty);return}snippets.forEach((snippet,index)=>{const row=document.createElement("div"),name=document.createElement("b"),actions=document.createElement("div"),use=document.createElement("button"),remove=document.createElement("button");name.textContent=snippet.name;use.textContent="Type";remove.textContent="Delete";use.addEventListener("click",()=>{ $("#snippet-text").value=snippet.text;updateSnippetCount();typeSnippet(snippet.text)});remove.addEventListener("click",()=>{snippets.splice(index,1);localStorage.setItem(snippetKey,JSON.stringify(snippets));renderSnippets()});actions.append(use,remove);row.className="snippet-row";row.append(name,actions);list.append(row)})}
   function updateSnippetCount(){$("#snippet-count").textContent=$("#snippet-text").value.length+" / 2000"}
   function typeSnippet(value){const text=String(value||"");if(!text.trim()){notify("Enter some text first.");return}if(text.length>2000){notify("Text is limited to 2,000 characters.");return}if(send({type:"text.type",text}))notify("Sending text to the active Windows app.")}
