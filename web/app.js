@@ -19,7 +19,7 @@
     mouse:["Mouse","A touch surface for cursor movement and clicks."],
     system:["System","A live view of your connected Windows device."]
   };
-  let activeProfile=localStorage.getItem("keypanel-profile")||"Default", editIndex=-1, idleTimer=null, expandTimer=null, activeView="deck", macroTarget="deck", surfaceMacros=JSON.parse(localStorage.getItem("keypanel-surface-macros")||"{\"numpad\":[],\"mouse\":[]}"), appsEditMode=false, appEdits=JSON.parse(localStorage.getItem("keypanel-app-edits")||"{}"), appOrder=JSON.parse(localStorage.getItem("keypanel-app-order")||"[]"), currentApps=[];
+  let activeProfile=localStorage.getItem("keypanel-profile")||"Default", editIndex=-1, idleTimer=null, expandTimer=null, activeView="deck", macroTarget="deck", surfaceMacros=readJSON("keypanel-surface-macros",{numpad:[],mouse:[]}), appsEditMode=false, appEdits=readJSON("keypanel-app-edits",{}), appOrder=readJSON("keypanel-app-order",[]), currentApps=[];
   const baseMacros=[...$("#macro-grid").children].map(e=>({label:e.querySelector("b").textContent,icon:e.querySelector(".tile-icon").textContent,sub:e.querySelector("small").textContent,color:[...e.classList].find(x=>["blue","violet","cyan","amber","pink","green","red"].includes(x))||"blue",action:e.dataset.action,app:e.dataset.app,media:e.dataset.media}));
   const profilePresets={
     Default:baseMacros,
