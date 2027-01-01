@@ -34,7 +34,7 @@
     ],
     Coding:[
       {label:"VS Code",icon:"💻",sub:"Launch Visual Studio Code",color:"blue",action:"app.launch",app:"code"},
-      {label:"Terminal",icon:"⌨",sub:"Open terminal",color:"green",action:"hotkey",command:"Win+X"},
+      {label:"Terminal",icon:"⌨",sub:"Launch Windows Terminal",color:"green",action:"app.launch",app:"terminal"},
       {label:"Task Manager",icon:"◫",sub:"System processes",color:"violet",action:"pc.taskManager"},
       {label:"File Explorer",icon:"▰",sub:"Browse files",color:"blue",action:"pc.explorer"},
       {label:"Run",icon:"⚡",sub:"Win+R",color:"amber",action:"hotkey",command:"Win+R"},
@@ -57,6 +57,10 @@
   if(!profiles||typeof profiles!=="object"||Array.isArray(profiles))profiles={};
   for(const [name,preset] of Object.entries(profilePresets)){
     if(!Array.isArray(profiles[name])||profiles[name].length===0)profiles[name]=preset.map(m=>({...m}));
+  }
+  const namedProfiles=["Streaming","Coding","Video Editing"];
+  if(namedProfiles.every(name=>JSON.stringify(profiles[name])===JSON.stringify(profiles.Default))){
+    for(const name of namedProfiles)profiles[name]=profilePresets[name].map(m=>({...m}));
   }
   if(!Array.isArray(profiles.Default))profiles.Default=baseMacros.map(m=>({...m}));
   localStorage.setItem("keypanel-profiles",JSON.stringify(profiles));
