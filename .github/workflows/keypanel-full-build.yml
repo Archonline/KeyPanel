@@ -78,6 +78,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path .\staging | Out-Null
           Copy-Item .\publish\KeyPanel.Companion.exe .\staging\KeyPanel.Companion.exe
           Copy-Item .\windows\KeyPanel.Companion\Install-KeyPanel-Receiver.ps1 .\staging\Install-KeyPanel-Receiver.ps1
+          Copy-Item .\web .\staging\web -Recurse
 
       - name: Upload Windows build for unified package
         uses: actions/upload-artifact@v4
