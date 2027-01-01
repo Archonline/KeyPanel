@@ -52,6 +52,7 @@ private fun KeyPanelApp() {
     val connection = remember { CompanionConnection() }
     var pcAddress by remember { mutableStateOf("") }
     var pairingPin by remember { mutableStateOf("") }
+    var certificatePin by remember { mutableStateOf("") }
     var connected by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(Panel.DECK) }
     var image by remember { mutableStateOf<Uri?>(null) }
@@ -126,15 +127,17 @@ private fun KeyPanelApp() {
                     }
                     if (!connected) {
                         OutlinedTextField(pcAddress, { pcAddress = it }, label = { Text("Windows PC IP address") }, placeholder = { Text("192.168.254.196") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(pairingPin, { pairingPin = it.filter(Char::isDigit).take(8) }, label = { Text("Pairing PIN") }, placeholder = { Text("Enter the PIN shown on Windows") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(pairingPin, { pairingPin = it.filter(Char::isDigit).take(6) }, label = { Text("Pairing PIN") }, placeholder = { Text("Enter the six-digit PIN shown on Windows") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(certificatePin, { certificatePin = it.trim() }, label = { Text("TLS certificate fingerprint") }, placeholder = { Text("sha256/… copied from Windows Companion") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                        Text("KeyPanel verifies the Windows certificate before sending your pairing PIN. A fingerprint mismatch blocks the connection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = {
                             status = "Connecting to Windows…"
                             connected = false
-                            connection.connect(pcAddress, pairingPin) { message ->
+                            connection.connect(pcAddress, pairingPin, certificatePin) { message ->
                                 connected = connection.connected
                                 status = if (connection.connected) "Connected to Windows" else message
                             }
-                        }, enabled = pcAddress.isNotBlank() && pairingPin.length >= 6, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        }, enabled = pcAddress.isNotBlank() && pairingPin.length == 6 && certificatePin.startsWith("sha256/"), shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Icon(Icons.Default.Link, null); Spacer(Modifier.width(8.dp)); Text("Connect to Windows")
                         }
                     } else {
