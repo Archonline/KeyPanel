@@ -106,7 +106,7 @@
   function connect(){
     const host=$("#pc-address").value.trim(),pin=$("#pc-pin").value.trim(),port=$("#pc-port").value.trim()||"8765";
     if(!host||!/^[0-9]{6}$/.test(pin)){notify("Enter the PC IPv4 address and six-digit PIN.");return}
-    if((packagedAndroid || window.location.hostname !== "localhost") && /^(localhost|127\\.0\\.0\\.1)$/i.test(host)){notify("On your phone, localhost points to the phone. Enter your Windows PC IPv4 address.");$("#modal-note").textContent="Find the PC IPv4 address with ipconfig on Windows, then enter that address here.";return}
+    if((packagedAndroid || !["localhost","127.0.0.1"].includes(window.location.hostname)) && /^(localhost|127\.0\.0\.1)$/i.test(host)){notify("On your phone, localhost points to the phone. Enter your Windows PC IPv4 address.");$("#modal-note").textContent="Find the PC IPv4 address with ipconfig on Windows, then enter that address here.";return}
     manualDisconnect=false;reconnectAttempts=0;connectionConfig={host,pin,port};
     localStorage.setItem("keypanel-web-settings",JSON.stringify({host,port}));
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
