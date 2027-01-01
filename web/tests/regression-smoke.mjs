@@ -42,6 +42,8 @@ assert.ok(js.includes("No Windows acknowledgement for"), "Missing Companion repl
 assert.ok(cs.includes('requestId = root.TryGetProperty("requestId"'), "Companion must read command correlation IDs");
 assert.ok(cs.includes('new { type = "ok", requestId }'), "Companion must echo command acknowledgements");
 assert.ok(cs.includes("await session.TryPauseAsync()") && cs.includes("await session.TryPlayAsync()"), "Media Center must call explicit play and pause session controls");
+assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk, true, true)"), "Windows multimedia key fallback must use extended-key flags");
+
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
 assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.01-input-diagnostics-1"'), "Web App must identify its deployed build");
