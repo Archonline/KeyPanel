@@ -221,8 +221,8 @@ internal static class Program
         {
             _webListener.Start();
             _ = ServeWebAppLoop();
-            return true;
             SetStatus($"KeyPanel Companion — Web App :{WebPort} · receiver :{Port}");
+            return true;
         }
         catch (HttpListenerException ex)
         {
@@ -231,6 +231,7 @@ internal static class Program
                 "KeyPanel could not start its LAN Web App on port " + WebPort +
                 ". Run Install-KeyPanel-Receiver.ps1 once as Administrator to register the Web App URL permission and Private-network firewall rules, then restart KeyPanel Companion.\\r\\n\\r\\n" + ex.Message,
                 "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
         }
     }
 
@@ -340,6 +341,7 @@ internal static class Program
                 "Windows error code: " + ex.NativeErrorCode + Environment.NewLine +
                 "The tray app will remain open, but Android cannot connect until the receiver starts.",
                 "KeyPanel receiver error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
         }
     }
 
