@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+const html = read("web/index.html");
+const js = read("web/app.js");
+const cs = read("windows/KeyPanel.Companion/Program.cs");
+
+assert.doesNotThrow(() => new Function(js), "Web App JavaScript must parse");
+
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+const idSet = new Set(ids);
+assert.equal(ids.length, idSet.size, "HTML IDs must be unique");
+const refs = [...js.matchAll(/\$\(["']#([A-Za-z0-9_-]+)["']\)/g)].map((m) => m[1]);
+const missing = [...new Set(refs.filter((id) => !idSet.has(id)))];
+assert.deepEqual(missing, [], "Every literal JS #id selector must exist in index.html");
+
+const keyNames = [...new Set([...html.matchAll(/data-key="([^"]+)"/g)].map((m) => m[1]))];
+const keyMethod = cs.match(/public static bool Key\(string key\)[\s\S]*?\n    }\n    public static bool Hotkey/)?.[0];
+assert.ok(keyMethod, "Windows Native.Key handler must exist");
+for (const key of keyNames) {
+  assert.ok(keyMethod.includes('"' + key.toUpperCase() + '"'), "Missing Windows key mapping: " + key);
+}
+for (const command of ["key.tap", "mouse.move", "mouse.click", "mouse.scroll"]) {
+  assert.ok(js.includes('type:"' + command + '"'), "Web App must send " + command);
+  assert.ok(cs.includes('type == "' + command + '"'), "Windows Companion must handle " + command);
+}
+for (const api of ["SendInput", "GetCursorPos", "SetCursorPos"]) {
+  assert.ok(cs.includes(api), "Windows native input API missing: " + api);
+}
+assert.ok(cs.includes("if (!Native.Move("), "Mouse movement failures must be reported");
+assert.ok(js.includes('else if(msg.type==="error")'), "Web App must surface Companion errors");
+assert.ok(!js.includes("Securely paired"), "Plain ws:// must not be labelled secure");
+assert.ok(!js.includes('logCommand("Triggered "+m.label)'), "Macros must not claim success on send attempt");
+console.log("KeyPanel regression smoke checks passed.");
+console.log("Checked " + idSet.size + " HTML IDs, " + keyNames.length + " keypad keys, and keyboard/mouse protocol handlers.");
