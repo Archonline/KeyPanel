@@ -483,9 +483,9 @@ internal static class Program
                     }
                     else if (type == "mouse.move")
                     {
-                        var moved = Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32());
-                        if (!moved) { await Send(socket, new { type = "error", message = "Windows rejected cursor movement. Check desktop permissions." }); continue; }
-                        await Send(socket, new { type = "ok" });
+                        // High-frequency pointer motion is intentionally fire-and-forget.
+                        // A reply for every frame congests the same WebSocket used by keys/macros.
+                        Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32());
                     }
                     else if (type == "mouse.click")
                     {
