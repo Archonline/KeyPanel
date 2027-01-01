@@ -16,24 +16,39 @@ function Wait-And-Exit {
 function Ensure-UrlReservation {
     param([Parameter(Mandatory=$true)][string]$Prefix)
 
-    $existing = (& netsh.exe http show urlacl "url=$Prefix" 2>&1 | Out-String)
-    if ($LASTEXITCODE -eq 0 -and $existing -match [regex]::Escape($Prefix)) {
-        if ($existing -match ';;;BU\)' -or $existing -match 'BUILTIN\\Users') {
-            Write-Host "URL reservation already exists with the required permissions."
-            return
+    # Enumerate all URLACL entries. Filtered netsh queries can miss an existing
+    # reservation on some Windows versions even though add then returns Error 183.
+    $listing = (& netsh.exe http show urlacl 2>&1 | Out-String)
+    $found = $false
+    foreach ($line in ($listing -split "`r?`n")) {
+        if ($line -match '^\s*Reserved URL\s*:\s*(.*?)\s*$' -and
+            [string]::Equals($Matches[1], $Prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            $found = $true
+            break
         }
-        throw "The URL reservation already exists but does not grant BUILTIN\Users permission: $Prefix. Inspect it with: netsh http show urlacl url=$Prefix. KeyPanel did not overwrite another application's reservation."
+    }
+
+    if ($found) {
+        # Remove only this exact KeyPanel-owned URL prefix, not any broader ACL.
+        $deleteOutput = (& netsh.exe http delete urlacl "url=$Prefix" 2>&1 | Out-String)
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not refresh the existing KeyPanel URL reservation for $Prefix. $deleteOutput"
+        }
     }
 
     $addOutput = (& netsh.exe http add urlacl "url=$Prefix" "sddl=D:(A;;GX;;;BU)" 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
-        $afterAdd = (& netsh.exe http show urlacl "url=$Prefix" 2>&1 | Out-String)
-        if ($LASTEXITCODE -eq 0 -and $afterAdd -match [regex]::Escape($Prefix) -and
-            ($afterAdd -match ';;;BU\)' -or $afterAdd -match 'BUILTIN\\Users')) {
-            Write-Host "URL reservation was created by another setup attempt; continuing."
-            return
+        # A parallel setup may have created it. Confirm by enumerating the full table.
+        $afterAdd = (& netsh.exe http show urlacl 2>&1 | Out-String)
+        $exists = $false
+        foreach ($line in ($afterAdd -split "`r?`n")) {
+            if ($line -match '^\s*Reserved URL\s*:\s*(.*?)\s*$' -and
+                [string]::Equals($Matches[1], $Prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $exists = $true
+                break
+            }
         }
-        throw "URL reservation add failed for $Prefix. $addOutput"
+        if (-not $exists) { throw "URL reservation add failed for $Prefix. $addOutput" }
     }
 }
 
