@@ -178,6 +178,7 @@ internal static class Program
         var request = new CertificateRequest($"CN={Environment.MachineName}", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, false));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
         var san = new SubjectAlternativeNameBuilder();
         san.AddDnsName(Environment.MachineName);
@@ -194,15 +195,14 @@ internal static class Program
         }
         request.CertificateExtensions.Add(san.Build());
         using var generated = request.CreateSelfSigned(now.AddMinutes(-5), now.AddYears(5));
-        using var installed = new X509Certificate2(generated.Export(X509ContentType.Pfx));
-        store.Add(installed);
+        store.Add(generated);
         using (var roots = new X509Store(StoreName.Root, StoreLocation.LocalMachine))
         {
             roots.Open(OpenFlags.ReadWrite);
-            if (!roots.Certificates.Cast<X509Certificate2>().Any(x => string.Equals(x.Thumbprint, installed.Thumbprint, StringComparison.OrdinalIgnoreCase)))
-                roots.Add(installed);
+            if (!roots.Certificates.Cast<X509Certificate2>().Any(x => string.Equals(x.Thumbprint, generated.Thumbprint, StringComparison.OrdinalIgnoreCase)))
+                roots.Add(generated);
         }
-        return store.Certificates.Find(X509FindType.FindByThumbprint, installed.Thumbprint, false)
+        return store.Certificates.Find(X509FindType.FindByThumbprint, generated.Thumbprint, false)
             .OfType<X509Certificate2>().First();
     }
 
