@@ -35,7 +35,7 @@ assert.ok(cs.includes("private static bool StartReceiver()"), "Receiver startup 
 assert.ok(cs.includes("private static bool StartWebAppServer()"), "Web App startup must report failure");
 assert.ok(js.includes('$("#dashboard-connection").textContent="Paired · Live telemetry (PIN-authenticated WS)"'), "Connection status must describe the actual non-TLS transport");
 
-assert.ok(js.includes('else if(msg.type==="error")'), "Web App must surface Companion errors");
+assert.ok(js.includes('else if(msg.type==="ok"||msg.type==="error")handleCommandReply(msg)'), "Web App must process Companion command replies");
 assert.ok(js.includes("const pendingCommands=new Map()"), "Phone Web App must track pending command acknowledgements");
 assert.ok(js.includes('data.type==="mouse.move"&&data.diagnostic===true'), "Mouse motion diagnostics must be throttled");
 assert.ok(js.includes("No Windows acknowledgement for"), "Missing Companion replies must be visible on the phone");
