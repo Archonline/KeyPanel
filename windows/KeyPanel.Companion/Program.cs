@@ -8,7 +8,8 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Net.NetworkInformation;
-using System.Management;\nusing Windows.Media.Control;
+using System.Management;
+using Windows.Media.Control;
 
 internal static class Program
 {
