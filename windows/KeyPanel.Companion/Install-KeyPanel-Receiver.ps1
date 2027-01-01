@@ -1,5 +1,5 @@
 # KeyPanel receiver setup
-# Automatically configures the companion receiver (8765) and bundled web host (8080).
+# Automatically configures HTTPS/WSS certificates, the companion receiver (8765), and bundled web host (8443).
 # Only opens both TCP ports on Private network profiles.
 
 $ErrorActionPreference = "Stop"
@@ -26,10 +26,10 @@ try {
         exit
     }
 
-    $prefix = "http://+:8765/keypanel/"
-    $webPrefix = "http://+:8080/"
+    $prefix = "https://+:8765/keypanel/"
+    $webPrefix = "https://+:8443/"
     
-    Write-Host "Configuring KeyPanel HTTP listener permission..."
+    Write-Host "Configuring KeyPanel HTTPS listener permission..."
     $urlAcl = (& netsh.exe http show urlacl "url=$prefix" 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0 -or $urlAcl -notmatch [regex]::Escape($prefix)) {
         & netsh.exe http add urlacl "url=$prefix" "sddl=D:(A;;GX;;;BU)"
@@ -40,7 +40,7 @@ try {
         Write-Host "URL reservation already exists."
     }
 
-    Write-Host "Configuring KeyPanel Web host permission..."
+    Write-Host "Configuring KeyPanel HTTPS Web host permission..."
     $webAcl = (& netsh.exe http show urlacl "url=$webPrefix" 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0 -or $webAcl -notmatch [regex]::Escape($webPrefix)) {
         & netsh.exe http add urlacl "url=$webPrefix" "sddl=D:(A;;GX;;;BU)"
@@ -51,6 +51,23 @@ try {
         Write-Host "Web host URL reservation already exists."
     }
 
+
+    Write-Host "Creating or refreshing the KeyPanel TLS certificate..."
+    $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -ne "127.0.0.1" -and $_.AddressState -eq "Preferred" } | Select-Object -ExpandProperty IPAddress -Unique)
+    $cert = New-SelfSignedCertificate -Subject "CN=$env:COMPUTERNAME" -DnsName @($env:COMPUTERNAME, "localhost") -CertStoreLocation "Cert:\\LocalMachine\\My" -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyUsage DigitalSignature, KeyEncipherment -NotAfter (Get-Date).AddYears(5)
+    $root = Get-ChildItem Cert:\\LocalMachine\\Root | Where-Object Thumbprint -eq $cert.Thumbprint
+    if (-not $root) { Export-Certificate -Cert $cert -FilePath "$env:TEMP\\KeyPanel-Companion.cer" -Force | Out-Null; Import-Certificate -FilePath "$env:TEMP\\KeyPanel-Companion.cer" -CertStoreLocation Cert:\\LocalMachine\\Root | Out-Null }
+    foreach ($tlsPort in @(8765,8443)) {
+        & netsh.exe http delete sslcert "ipport=0.0.0.0:$tlsPort" 2>$null | Out-Null
+        & netsh.exe http add sslcert "ipport=0.0.0.0:$tlsPort" "certhash=$($cert.Thumbprint)" "appid={6A6D0C5B-5F48-4F31-9A1E-3A1F53B2D98A}" "certstorename=MY"
+        if ($LASTEXITCODE -ne 0) { throw "Could not bind the TLS certificate to port $tlsPort." }
+    }
+    $desktopCert = Join-Path ([Environment]::GetFolderPath("Desktop")) "KeyPanel-Companion.cer"
+    Export-Certificate -Cert $cert -FilePath $desktopCert -Force | Out-Null
+    $spkiHash = [System.Security.Cryptography.SHA256]::HashData($cert.PublicKey.EncodedKeyValue.RawData)
+    $fingerprint = "sha256/" + [Convert]::ToBase64String($spkiHash)
+    Write-Host "Android TLS fingerprint: $fingerprint"
+
     Write-Host "Configuring Private-network firewall access..."
     $ruleName = "KeyPanel Companion TCP 8765"
     $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
@@ -59,10 +76,10 @@ try {
     } else {
         Set-NetFirewallRule -DisplayName $ruleName -Enabled True -Profile Private -Action Allow | Out-Null
     }
-    $webRuleName = "KeyPanel Web Host TCP 8080"
+    $webRuleName = "KeyPanel Web Host TCP 8443"
     $webRule = Get-NetFirewallRule -DisplayName $webRuleName -ErrorAction SilentlyContinue
     if ($null -eq $webRule) {
-        New-NetFirewallRule -DisplayName $webRuleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080 -Profile Private | Out-Null
+        New-NetFirewallRule -DisplayName $webRuleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443 -Profile Private | Out-Null
     } else {
         Set-NetFirewallRule -DisplayName $webRuleName -Enabled True -Profile Private -Action Allow | Out-Null
     }
@@ -70,7 +87,7 @@ try {
     Write-Host ""
     Write-Host "SUCCESS: KeyPanel receiver permissions are configured." -ForegroundColor Green
     Write-Host "Now close and restart KeyPanel.Companion.exe."
-    Write-Host "Make sure your Wi-Fi/Ethernet network is set to Private. The bundled web app is served on TCP 8080."
+    Write-Host "Make sure your Wi-Fi/Ethernet network is set to Private. The bundled web app is served over HTTPS on TCP 8443; control uses WSS on TCP 8765. Certificate exported to Desktop as KeyPanel-Companion.cer."
     Wait-And-Exit "Setup completed."
 }
 catch {
