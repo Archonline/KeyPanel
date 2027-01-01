@@ -481,9 +481,22 @@ internal static class Program
                         if (key.Length > 32 || !Native.Key(key)) { await Send(socket, new { type = "error", message = "Unsupported key" }); continue; }
                         await Send(socket, new { type = "ok" });
                     }
-                    else if (type == "mouse.move") { Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32()); }
-                    else if (type == "mouse.click") { Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left"); await Send(socket, new { type = "ok" }); }
-                    else if (type == "mouse.scroll") { Native.Scroll(root.GetProperty("delta").GetInt32()); }
+                    else if (type == "mouse.move")
+                    {
+                        var moved = Native.Move(root.GetProperty("dx").GetInt32(), root.GetProperty("dy").GetInt32());
+                        if (!moved) { await Send(socket, new { type = "error", message = "Windows rejected cursor movement. Check desktop permissions." }); continue; }
+                        await Send(socket, new { type = "ok" });
+                    }
+                    else if (type == "mouse.click")
+                    {
+                        if (!Native.Click(root.TryGetProperty("button", out var b) ? b.GetString() : "left")) { await Send(socket, new { type = "error", message = "Windows rejected the mouse click." }); continue; }
+                        await Send(socket, new { type = "ok" });
+                    }
+                    else if (type == "mouse.scroll")
+                    {
+                        if (!Native.Scroll(root.GetProperty("delta").GetInt32())) { await Send(socket, new { type = "error", message = "Windows rejected the scroll input." }); continue; }
+                        await Send(socket, new { type = "ok" });
+                    }
                     else if (type == "media.get")
                     {
                         await Send(socket, await GetMediaState());
@@ -513,23 +526,44 @@ internal static class Program
     {
         try
         {
-            if (action is "volumeUp" or "volumeDown" or "mute")
+            var fallbackKey = action switch
             {
-                Native.Media(action switch { "volumeUp" => 0xAF, "volumeDown" => 0xAE, _ => 0xAD });
-                return true;
-            }
-            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            var session = manager.GetCurrentSession();
-            if (session is null) return false;
-            return action switch
-            {
-                "playPause" => await session.TryTogglePlayPauseAsync(),
-                "next" => await session.TrySkipNextAsync(),
-                "previous" => await session.TrySkipPreviousAsync(),
-                _ => false
+                "playPause" => 0xB3, // VK_MEDIA_PLAY_PAUSE
+                "next" => 0xB0,      // VK_MEDIA_NEXT_TRACK
+                "previous" => 0xB1,  // VK_MEDIA_PREV_TRACK
+                "volumeUp" => 0xAF,
+                "volumeDown" => 0xAE,
+                "mute" => 0xAD,
+                _ => 0
             };
+            if (fallbackKey == 0) return false;
+            if (action is "volumeUp" or "volumeDown" or "mute")
+                return Native.Media(fallbackKey);
+
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var sessions = manager.GetSessions();
+            var session = manager.GetCurrentSession()
+                ?? sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                ?? sessions.FirstOrDefault();
+            if (session is not null)
+            {
+                var succeeded = action switch
+                {
+                    "playPause" => await session.TryTogglePlayPauseAsync(),
+                    "next" => await session.TrySkipNextAsync(),
+                    "previous" => await session.TrySkipPreviousAsync(),
+                    _ => false
+                };
+                if (succeeded) return true;
+            }
+            // Some media players expose global media keys but reject GSMTC transport requests.
+            return Native.Media(fallbackKey);
         }
-        catch { return false; }
+        catch
+        {
+            var fallbackKey = action switch { "playPause" => 0xB3, "next" => 0xB0, "previous" => 0xB1, "volumeUp" => 0xAF, "volumeDown" => 0xAE, "mute" => 0xAD, _ => 0 };
+            return fallbackKey != 0 && Native.Media(fallbackKey);
+        }
     }
 
     private static async Task<object> GetMediaState()
@@ -537,7 +571,10 @@ internal static class Program
         try
         {
             var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            var session = manager.GetCurrentSession();
+            var sessions = manager.GetSessions();
+            var session = manager.GetCurrentSession()
+                ?? sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                ?? sessions.FirstOrDefault();
             if (session == null) return new { type = "media.state", title = "", artist = "", album = "", playbackStatus = "Stopped", source = "NO ACTIVE MEDIA SESSION" };
             var properties = await session.TryGetMediaPropertiesAsync();
             var playback = session.GetPlaybackInfo();
@@ -754,8 +791,32 @@ static class Native {
     }
 
     public static double? Cpu() { if (!GetSystemTimes(out var i,out var k,out var u)) return null; var idle=i.Value; var total=k.Value+u.Value; var dTotal=total-lastTotal; var dIdle=idle-lastIdle; lastTotal=total; lastIdle=idle; return dTotal==0?null:Math.Round(100.0*(dTotal-dIdle)/dTotal,1); }
-    static void KeyEvent(ushort vk,bool up=false) { var x=new INPUT { type=1, U=new InputUnion { ki=new KEYBDINPUT { wVk=vk,dwFlags=up?2u:0u } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
-    public static bool Key(string key) { ushort vk=key.ToUpperInvariant() switch { "ENTER"=>0x0D,"CLEAR"=>0x0C,"BACKSPACE"=>0x08,"TAB"=>0x09,"ESC"=>0x1B,"SPACE"=>0x20,"UP"=>0x26,"DOWN"=>0x28,"LEFT"=>0x25,"RIGHT"=>0x27,"PAGEUP"=>0x21,"PAGEDOWN"=>0x22,"NUMLOCK"=>0x90,"+"=>0x6B,"-"=>0x6D,"*"=>0x6A,"/"=>0x6F,"."=>0x6E,"0"=>0x60,"1"=>0x61,"2"=>0x62,"3"=>0x63,"4"=>0x64,"5"=>0x65,"6"=>0x66,"7"=>0x67,"8"=>0x68,"9"=>0x69, _=> (ushort)0 }; if(vk==0)return false; KeyEvent(vk); KeyEvent(vk,true); return true; }
+    static bool KeyEvent(ushort vk, bool up = false, bool extended = false)
+    {
+        const uint KeyUp = 0x0002, ExtendedKey = 0x0001;
+        var flags = (up ? KeyUp : 0u) | (extended ? ExtendedKey : 0u);
+        var input = new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = flags } } };
+        return SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 1;
+    }
+    public static bool Key(string key)
+    {
+        var name = key.Trim().ToUpperInvariant();
+        ushort vk = name switch
+        {
+            "ENTER" => 0x0D, "CLEAR" => 0x0C, "BACKSPACE" => 0x08, "TAB" => 0x09, "ESC" or "ESCAPE" => 0x1B,
+            "SPACE" => 0x20, "UP" => 0x26, "DOWN" => 0x28, "LEFT" => 0x25, "RIGHT" => 0x27,
+            "PAGEUP" => 0x21, "PAGEDOWN" => 0x22, "NUMLOCK" => 0x90,
+            "+" or "ADD" => 0x6B, "-" or "SUBTRACT" => 0x6D, "*" or "MULTIPLY" => 0x6A,
+            "/" or "DIVIDE" => 0x6F, "." or "DECIMAL" => 0x6E,
+            "0" or "NUMPAD0" => 0x60, "1" or "NUMPAD1" => 0x61, "2" or "NUMPAD2" => 0x62,
+            "3" or "NUMPAD3" => 0x63, "4" or "NUMPAD4" => 0x64, "5" or "NUMPAD5" => 0x65,
+            "6" or "NUMPAD6" => 0x66, "7" or "NUMPAD7" => 0x67, "8" or "NUMPAD8" => 0x68, "9" or "NUMPAD9" => 0x69,
+            _ => (ushort)0
+        };
+        if (vk == 0) return false;
+        var extended = name is "NUMLOCK" or "PAGEUP" or "PAGEDOWN" or "/" or "DIVIDE";
+        return KeyEvent(vk, false, extended) && KeyEvent(vk, true, extended);
+    }
     public static bool Hotkey(string combo)
     {
         var parts = combo.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -775,11 +836,30 @@ static class Native {
         foreach (var mod in modifiers.AsEnumerable().Reverse()) KeyEvent(mod, true);
         return true;
     }
-    public static void Media(int vk) { KeyEvent((ushort)vk); KeyEvent((ushort)vk,true); }
-    public static void Move(int dx,int dy) { if(dx==0&&dy==0)return; if(GetCursorPos(out var p) && SetCursorPos(p.X+dx,p.Y+dy))return; var input=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dx=dx,dy=dy,dwFlags=0x0001 } } }; SendInput(1,new[]{input},Marshal.SizeOf<INPUT>()); }
-    static void Mouse(uint flag,int data=0) { var x=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dwFlags=flag,mouseData=(uint)data } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
-    public static void Click(string? b) { var (down,up)=b=="right"?(8u,16u):(2u,4u); Mouse(down); Mouse(up); }
-    public static void Scroll(int d) => Mouse(0x0800,d);
+    public static bool Media(int vk) => KeyEvent((ushort)vk) && KeyEvent((ushort)vk, true);
+    public static bool Move(int dx, int dy)
+    {
+        if (dx == 0 && dy == 0) return true;
+        if (GetCursorPos(out var p) && SetCursorPos(p.X + dx, p.Y + dy)) return true;
+        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = 0x0001 } } };
+        return SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 1;
+    }
+    static bool Mouse(uint flag, int data = 0)
+    {
+        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = flag, mouseData = unchecked((uint)data) } } };
+        return SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 1;
+    }
+    public static bool Click(string? button)
+    {
+        var (down, up) = button == "right" ? (8u, 16u) : (2u, 4u);
+        var inputs = new[]
+        {
+            new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = down } } },
+            new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = up } } }
+        };
+        return SendInput(2, inputs, Marshal.SizeOf<INPUT>()) == 2;
+    }
+    public static bool Scroll(int delta) => Mouse(0x0800, delta);
 }
 
 internal static class AudioSpectrum
