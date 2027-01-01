@@ -73,23 +73,25 @@
   function moveMacro(from,to){if(from<0||to<0||from>=macros.length||to>=macros.length||from===to)return;const [item]=macros.splice(from,1);macros.splice(to,0,item);persistMacros();renderMacros()}
   function renderMacros(){const g=$("#macro-grid");g.replaceChildren();g.classList.toggle("editing",editMode);macros.forEach((m,i)=>{const b=document.createElement("button");b.className="macro-card "+m.color;b.type="button";b.dataset.macroIndex=String(i);const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=m.icon;const title=document.createElement("b");title.textContent=m.label;const sub=document.createElement("small");sub.textContent=editMode?"Tap to edit · use arrows to arrange":(m.sub||m.command||"Custom action");b.append(icon,title,sub);if(editMode){const controls=document.createElement("span");controls.className="macro-order-controls";const up=document.createElement("span");up.textContent="▲";up.title="Move left / up";const down=document.createElement("span");down.textContent="▼";down.title="Move right / down";up.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i-1)});down.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i+1)});controls.append(up,down);b.append(controls)}b.addEventListener("click",()=>editMode?openMacro(i):runMacro(m));b.addEventListener("contextmenu",e=>{e.preventDefault();openMacro(i)});b.draggable=editMode;b.addEventListener("dragstart",e=>{if(!editMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="move"});b.addEventListener("dragover",e=>{if(editMode)e.preventDefault()});b.addEventListener("drop",e=>{if(!editMode)return;e.preventDefault();moveMacro(Number(e.dataTransfer.getData("text/plain")),i)});g.append(b)});$("#deck-count").textContent=macros.length+" ACTIONS"}
   function runMacro(m){
-    if(m.action==="media")send({type:"media",action:m.media});
+    let sent=false;
+    if(m.action==="media")sent=send({type:"media",action:m.media});
     else if(m.action==="app.launch"){
       const app=String(m.app||"").toLowerCase();
       const direct=["notepad","calculator","paint","settings","terminal"];
-      if(direct.includes(app))send({type:"app.launch",app});
+      if(direct.includes(app))sent=send({type:"app.launch",app});
       else{
         const aliases=app==="obs"?["obs","streamlabs"]:app==="code"?["visual studio code","vs code","code"]: [app];
         const match=currentApps.find(item=>aliases.some(alias=>(item.name||"").toLowerCase().includes(alias)));
-        if(match)send({type:"app.open",id:match.id});
+        if(match)sent=send({type:"app.open",id:match.id});
         else{requestApps();notify("Could not find "+(m.app||"the app")+" in the Windows Start Menu. Refresh Installed Apps and check that it is installed.");}
       }
     }
-    else if(m.action==="pc.lock")send({type:"pc.lock"});
-    else if(m.action==="pc.explorer")send({type:"pc.explorer"});
-    else if(m.action==="pc.taskManager")send({type:"pc.taskManager"});
-    else if(m.action==="hotkey")send({type:"hotkey",combo:m.command});
-    logCommand("Triggered "+m.label);
+    else if(m.action==="pc.lock")sent=send({type:"pc.lock"});
+    else if(m.action==="pc.explorer")sent=send({type:"pc.explorer"});
+    else if(m.action==="pc.taskManager")sent=send({type:"pc.taskManager"});
+    else if(m.action==="hotkey")sent=send({type:"hotkey",combo:m.command});
+    if(sent)logCommand("Sent "+m.label+" to Windows");
+    else if(socket&&socket.readyState===WebSocket.OPEN&&paired)logCommand("Could not send "+m.label);
   }
   function openMacro(i=-1,target="deck"){macroTarget=target;editIndex=i;const list=target==="deck"?macros:(surfaceMacros[target]||[]);const m=i<0?{label:"",icon:"⚡",color:"cyan",action:"hotkey",command:""}:list[i];if(!m)return;$("#macro-modal-title").textContent=i<0?"Add macro":target==="deck"?"Edit Control Space macro":`Edit ${target==="numpad"?"numpad":"mousepad"} macro`;$("#macro-label").value=m.label;$("#macro-icon").value=m.icon;$("#macro-color").value=m.color;$("#macro-type").value=m.action==="media"?"media":m.action==="app.launch"?"app":m.action==="pc.lock"?"lock":m.action==="pc.explorer"?"explorer":m.action==="pc.taskManager"?"taskManager":"hotkey";$("#macro-command").value=m.command||m.media||m.app||"";$("#macro-delete").style.display=i<0?"none":"block";$("#macro-modal").classList.add("open")}
   function notify(message){const el=$("#toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
@@ -100,7 +102,7 @@
   }
   function send(data){
     if(!socket || socket.readyState!==WebSocket.OPEN || !paired){notify("Connect to your Windows PC first.");return false}
-    socket.send(JSON.stringify(data));return true;
+    try{socket.send(JSON.stringify(data));return true}catch(error){notify("Could not send command: "+(error?.message||"connection error"));return false}
   }
   function stopKeepAlive(){if(keepAliveTimer){clearInterval(keepAliveTimer);keepAliveTimer=null}}
   function startKeepAlive(){stopKeepAlive();keepAliveTimer=setInterval(()=>{if(document.visibilityState==="visible"&&paired)send({type:"ping"})},20000)}
@@ -126,7 +128,8 @@
       else if(msg.type==="media.state")updateMediaState(msg);
       else if(msg.type==="media.visualizer")drawSpectrum(msg.bands||[]);
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
-      else if(msg.type==="error")notify(msg.message||"Command failed.");
+      else if(msg.type==="ok")logCommand("Windows accepted the command.");
+      else if(msg.type==="error"){logCommand("Command failed: "+(msg.message||"Windows rejected it"));notify(msg.message||"Command failed.");}
     };
     current.onerror=()=>{if(socket===current){setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Cannot reach "+host+":"+port+". Check Companion, Windows receiver, shared Wi-Fi, and Private-network firewall access for TCP 8765."}};
     current.onclose=()=>{if(socket!==current)return;authenticated=false;stopKeepAlive();setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection lost. Reconnecting automatically…";scheduleReconnect()};
@@ -180,7 +183,7 @@
     $("#pc-idle-bar").style.width=Math.min(100,idle/300*100)+"%";
     if($("#standby-pc-idle").checked && idle>=Number($("#standby-pc-idle-delay").value||120) && !$("#standby-screen").classList.contains("show")) showStandby();
     if(m.host){$("#mini-host").textContent=m.host;$("#system-host").textContent=m.host}
-    $("#dashboard-host").textContent=m.host||"Windows PC";$("#dashboard-connection").textContent="Securely paired · Live telemetry";$("#dashboard-live-dot").classList.add("online");$("#dashboard-cpu").textContent=m.cpu==null?"—":Math.round(cpu)+"%";$("#dashboard-ram").textContent=ram+"%";$("#dashboard-peripherals").textContent=allBatteries.length;$("#dashboard-network").textContent=net.filter(n=>n.downloadMbps!=null||n.uploadMbps!=null).length;
+    $("#dashboard-host").textContent=m.host||"Windows PC";$("#dashboard-connection").textContent="Paired · Live telemetry (PIN-authenticated WS)";$("#dashboard-live-dot").classList.add("online");$("#dashboard-cpu").textContent=m.cpu==null?"—":Math.round(cpu)+"%";$("#dashboard-ram").textContent=ram+"%";$("#dashboard-peripherals").textContent=allBatteries.length;$("#dashboard-network").textContent=net.filter(n=>n.downloadMbps!=null||n.uploadMbps!=null).length;
   }
   function updateMediaState(m){
     const title=(m.title||"").trim(),artist=(m.artist||"").trim(),album=(m.album||"").trim();
@@ -331,7 +334,7 @@
   $("#apps-edit").addEventListener("click",()=>{appsEditMode=!appsEditMode;$("#apps-edit").textContent=appsEditMode?"✓ Done arranging":"✣ Arrange / Edit";renderApps(currentApps)});
   $("#app-edit-save").addEventListener("click",()=>{const id=$("#app-edit-modal").dataset.appId;appEdits[id]={name:$("#app-edit-name").value.trim(),icon:$("#app-edit-icon").value.trim()||"▣"};localStorage.setItem("keypanel-app-edits",JSON.stringify(appEdits));$("#app-edit-modal").classList.remove("open");renderApps(currentApps)});
   $("#app-edit-close").addEventListener("click",()=>$("#app-edit-modal").classList.remove("open"));
-  document.addEventListener("keydown",e=>{if(e.altKey&&e.key>="1"&&e.key<="7"){e.preventDefault();showView(["deck","media","apps","numpad","mouse","system"][Number(e.key)-1])}else if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key>="1"&&e.key<="9"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){const m=macros[Number(e.key)-1];if(m){e.preventDefault();runMacro(m)}}else if(e.key==="Escape"){wakeStandby();$("#macro-modal").classList.remove("open");$("#standby-modal").classList.remove("open")}});
+  document.addEventListener("keydown",e=>{if(e.altKey&&e.key>="1"&&e.key<="7"){e.preventDefault();showView(["deck","media","apps","numpad","mouse","system"][Number(e.key)-1])}else if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key>="1"&&e.key<="9"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){const m=macros[Number(e.key)-1];if(m){e.preventDefault();runMacro(m)}}else if(e.key==="Escape"){wakeStandby();$("#macro-modal").classList.remove("open");$("#standby-modal")?.classList.remove("open")}});
   $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
   if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
