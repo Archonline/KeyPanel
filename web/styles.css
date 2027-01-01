@@ -233,3 +233,30 @@ body.maximized .surface-macros{gap:10px}
 @keyframes aurora-wave{from{transform:translate(-10%,8%) rotate(-12deg)}to{transform:translate(12%,-5%) rotate(18deg)}}
 @keyframes ember-rise{from{transform:translateY(18%)}to{transform:translateY(-18%)}}
 @media(prefers-reduced-motion:reduce){.standby-screen.mode-samurai:before,.standby-screen.mode-samurai:after,.standby-screen.mode-aurora:before,.standby-screen.mode-embers:before{animation:none}}
+
+/* Music visualizer modes */
+.visualizer-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0 2px;color:#8fa1bd;font-size:11px}
+.visualizer-toolbar select{background:#111d30;color:#dce8ff;border:1px solid #30415d;border-radius:8px;padding:7px 10px}
+.visualizer-toolbar #visualizer-status{margin-left:auto;color:#65dcb2;font-size:10px}
+.album-art.visualizer-mirror .equalizer i:nth-child(odd){height:80%;animation-duration:.42s}
+.album-art.visualizer-mirror .equalizer i:nth-child(even){height:48%;animation-duration:.68s}
+.album-art.visualizer-pulse .equalizer{left:25%;right:25%;bottom:18%;height:65%;align-items:center}
+.album-art.visualizer-pulse .equalizer i{width:18%;height:18%;border-radius:50%;animation:visualizer-pulse .9s ease-in-out infinite alternate}
+.album-art.visualizer-pulse .equalizer i:nth-child(2){animation-delay:-.3s}.album-art.visualizer-pulse .equalizer i:nth-child(3){animation-delay:-.6s}
+.album-art.visualizer-wave .equalizer{left:12%;right:12%;bottom:24%;height:42%;gap:3%}
+.album-art.visualizer-wave .equalizer i{height:14%;width:7%;border-radius:12px;animation:visualizer-wave .55s ease-in-out infinite alternate}
+.album-art.visualizer-wave .equalizer i:nth-child(2n){animation-delay:-.25s}
+@keyframes visualizer-pulse{from{transform:scale(.45);opacity:.45}to{transform:scale(2.8);opacity:1}}
+@keyframes visualizer-wave{from{transform:scaleY(.35)}to{transform:scaleY(4.2)}}
+.device-dashboard{display:grid;grid-template-columns:1.6fr repeat(4,minmax(90px,1fr));gap:10px;margin:0 0 15px}
+.device-summary,.dashboard-stat{min-width:0;padding:14px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#142139,#0e1726)}
+.device-summary{display:flex;align-items:center;gap:11px}.device-summary-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#263a59;color:#80caff;font-size:21px}
+.device-summary small,.dashboard-stat small{display:block;color:#7d90ae;font-size:8px;letter-spacing:1px}.device-summary b,.device-summary span:not(.device-summary-icon){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.device-summary b{font-size:13px;margin:4px 0}.device-summary span:not(.device-summary-icon){font-size:10px;color:#8da0bc}
+.device-summary>i{width:8px;height:8px;border-radius:50%;background:#77849a;margin-left:auto;flex:none}.device-summary>i.online{background:#45dda4;box-shadow:0 0 12px #45dda4}
+.dashboard-stat b{display:block;font:600 20px 'Space Grotesk';margin:8px 0 3px}.dashboard-stat span{font-size:9px;color:#8294af}
+.animation-library{border:1px solid #2a3b55;border-radius:12px;padding:12px;background:#0c1524;margin:12px 0}
+.library-heading{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}.library-heading b{font-size:12px}.library-heading small,.library-empty{font-size:10px;color:#8394ae}
+.library-upload{display:inline-flex!important;width:max-content;cursor:pointer!important;border:1px solid #3c5578;border-radius:9px;padding:8px 11px;color:#bcdcff!important;background:#172942;font-size:11px}.library-upload input{display:none}
+.animation-list{display:grid;gap:6px;margin-top:10px}.animation-entry{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;background:#121f32}.animation-entry span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.animation-entry button{border:1px solid #344966;border-radius:7px;background:#1b2d46;color:#c8ddf7;padding:5px 9px;font-size:10px}.animation-entry button:last-child{color:#ff9aa5}
+@media(max-width:900px){.device-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}.device-summary{grid-column:span 2}}
+@media(max-width:480px){.device-dashboard{gap:7px}.device-summary,.dashboard-stat{padding:10px}.dashboard-stat b{font-size:17px}}
