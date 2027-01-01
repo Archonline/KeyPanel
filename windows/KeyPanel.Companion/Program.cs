@@ -454,7 +454,7 @@ internal static class Program
                     {
                         var app = root.GetProperty("app").GetString() ?? "";
                         var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "settings" => "ms-settings:", "terminal" => "wt.exe", _ => "" };
-                        if (executable.Length == 0) { await Send(socket, new { type = "error", message = "App is not on the approved launch list" }); continue; }
+                        if (executable.Length == 0) { await Send(socket, new { type = "error", requestId, message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "hotkey")
@@ -471,7 +471,7 @@ internal static class Program
                     else if (type == "app.open")
                     {
                         var id = root.TryGetProperty("id", out var appId) ? appId.GetString() : null;
-                        if (string.IsNullOrWhiteSpace(id) || !_installedShortcuts.TryGetValue(id, out var shortcut)) { await Send(socket, new { type = "error", message = "Shortcut not found. Refresh the installed-app list." }); continue; }
+                        if (string.IsNullOrWhiteSpace(id) || !_installedShortcuts.TryGetValue(id, out var shortcut)) { await Send(socket, new { type = "error", requestId, message = "Shortcut not found. Refresh the installed-app list." }); continue; }
                         Native.LaunchShortcut(shortcut); await Send(socket, new { type = "ok", message = "Launching app" });
                     }
                     else if (type == "ping") { await Send(socket, new { type = "pong" }); }
@@ -529,9 +529,9 @@ internal static class Program
                         if (!ok) { await Send(socket, new { type = "error", requestId, message = "Media control failed: no controllable Windows media session and the media-key fallback was rejected. Win32 error " + Marshal.GetLastWin32Error() + "." }); continue; }
                         await Send(socket, new { type = "ok", requestId });
                     }
-                    else await Send(socket, new { type = "error", message = "Unknown command" });
+                    else await Send(socket, new { type = "error", requestId, message = "Unknown command" });
                 }
-                catch (Exception ex) { await Send(socket, new { type = "error", message = ex.Message }); }
+                catch (Exception ex) { await Send(socket, new { type = "error", requestId, message = ex.Message }); }
             }
             SetStatus("KeyPanel Companion — listening for phone");
             }
