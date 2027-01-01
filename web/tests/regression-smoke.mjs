@@ -47,12 +47,12 @@ assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk,
 
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-shared-standby-1"'), "Web App must identify its deployed build");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-mouse-smooth-1"'), "Web App must identify its deployed build");
 assert.ok(js.includes('$$("[data-browser-hotkey]").forEach'), "Browser hotkey initialization must use the all-matches selector");
 assert.ok(!/(?<!\$)\$\("\[data-browser-hotkey\]"\)\.forEach/.test(js), "Single-element querySelector must not be used as an array forEach");
 assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
 
-assert.ok(cs.includes('buildId = "2027.01.02-shared-standby-1"'), "Companion must identify its deployed build");
+assert.ok(cs.includes('buildId = "2027.01.02-mouse-smooth-1"'), "Companion must identify its deployed build");
 assert.ok(cs.includes('new { type = "ok", requestId, message = "Launching app" }'), "App launch acknowledgement must be correlated");
 
 
@@ -90,3 +90,7 @@ assert.ok(cs.includes("12L * 1024 * 1024"), "Shared standby uploads must enforce
 assert.ok(js.includes("async function syncStandbyLibrary()"), "Web App must synchronize the shared standby library");
 assert.ok(js.includes("keypanel-standby-selected-id"), "Selected standby artwork must be cached for offline restoration");
 assert.ok(js.includes("Animation uploaded and selected in the shared KeyPanel library."), "Uploads must target the shared Companion library");
+
+assert.ok(js.includes("socket.bufferedAmount>8192"), "Mouse movement must avoid large stale WebSocket backlogs");
+assert.ok(js.includes("flushMouseMove(true)"), "Mouse pointer release must flush the final movement batch");
+assert.ok(cs.includes("return SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 1;"), "Companion mouse movement must use one relative SendInput call");
