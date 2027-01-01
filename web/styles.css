@@ -273,3 +273,8 @@ body.maximized .surface-macros{gap:10px}
 .snippet-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;background:#0e1929}.snippet-row>b{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}.snippet-row>div{display:flex;gap:6px}.snippet-row button{border:1px solid #344966;border-radius:7px;background:#1b2d46;color:#c8ddf7;padding:6px 9px;font-size:10px}.snippet-row button:last-child{color:#ff9aa5}
 .text-studio-tip b{font-size:11px}.text-studio-tip p{margin:5px 0 0;color:#8b9bb4;font-size:10px;line-height:1.5}
 @media(max-width:600px){.snippet-actions{align-items:stretch}.snippet-actions>span{width:100%}.snippet-actions button{flex:1}}
+
+/* Large spectrum canvas driven by live Windows loopback audio */
+.visualizer-canvas{display:block;width:min(100%,900px);height:180px;margin:12px auto 18px;border:1px solid #263c5b;border-radius:14px;background:#0b1424;box-shadow:inset 0 0 28px #07101f,0 10px 28px #0005}
+.media-panel{width:100%}
+@media(max-width:600px){.visualizer-canvas{height:145px}}
