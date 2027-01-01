@@ -10,7 +10,7 @@ try {
         exit
     }
 
-    $prefixes = @("http://+:8765/keypanel/", "http://localhost:8080/", "http://127.0.0.1:8080/")
+    $prefixes = @("http://+:8765/keypanel/", "http://localhost:18080/", "http://127.0.0.1:18080/")
     foreach ($prefix in $prefixes) {
         $listing = (& netsh.exe http show urlacl 2>&1 | Out-String)
         if ($listing -match [regex]::Escape($prefix)) { continue }
@@ -28,7 +28,7 @@ try {
     } else {
         Set-NetFirewallRule -DisplayName $ruleName -Enabled True -Direction Inbound -Action Allow -Profile Private | Out-Null
     }
-    Write-Host "SUCCESS: KeyPanel Web App (localhost:8080) and WebSocket receiver (TCP 8765) are configured." -ForegroundColor Green
+    Write-Host "SUCCESS: KeyPanel Web App (localhost:18080) and WebSocket receiver (TCP 8765) are configured." -ForegroundColor Green
     Write-Host "On the phone, use the Windows PC IPv4 address. Do NOT enter localhost."
     Wait-And-Exit "Restart KeyPanel Companion."
 } catch {
