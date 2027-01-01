@@ -13,6 +13,30 @@ function Wait-And-Exit {
     exit $Code
 }
 
+function Ensure-UrlReservation {
+    param([Parameter(Mandatory=$true)][string]$Prefix)
+
+    $existing = (& netsh.exe http show urlacl "url=$Prefix" 2>&1 | Out-String)
+    if ($LASTEXITCODE -eq 0 -and $existing -match [regex]::Escape($Prefix)) {
+        if ($existing -match ';;;BU\)' -or $existing -match 'BUILTIN\\Users') {
+            Write-Host "URL reservation already exists with the required permissions."
+            return
+        }
+        throw "The URL reservation already exists but does not grant BUILTIN\Users permission: $Prefix. Inspect it with: netsh http show urlacl url=$Prefix. KeyPanel did not overwrite another application's reservation."
+    }
+
+    $addOutput = (& netsh.exe http add urlacl "url=$Prefix" "sddl=D:(A;;GX;;;BU)" 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        $afterAdd = (& netsh.exe http show urlacl "url=$Prefix" 2>&1 | Out-String)
+        if ($LASTEXITCODE -eq 0 -and $afterAdd -match [regex]::Escape($Prefix) -and
+            ($afterAdd -match ';;;BU\)' -or $afterAdd -match 'BUILTIN\\Users')) {
+            Write-Host "URL reservation was created by another setup attempt; continuing."
+            return
+        }
+        throw "URL reservation add failed for $Prefix. $addOutput"
+    }
+}
+
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -30,26 +54,10 @@ try {
     $webPrefix = "https://+:8443/"
     
     Write-Host "Configuring KeyPanel HTTPS listener permission..."
-    $urlAcl = (& netsh.exe http show urlacl "url=$prefix" 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0 -or $urlAcl -notmatch [regex]::Escape($prefix)) {
-        & netsh.exe http add urlacl "url=$prefix" "sddl=D:(A;;GX;;;BU)"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Could not reserve $prefix. netsh returned exit code $LASTEXITCODE."
-        }
-    } else {
-        Write-Host "URL reservation already exists."
-    }
+    Ensure-UrlReservation -Prefix $prefix
 
     Write-Host "Configuring KeyPanel HTTPS Web host permission..."
-    $webAcl = (& netsh.exe http show urlacl "url=$webPrefix" 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0 -or $webAcl -notmatch [regex]::Escape($webPrefix)) {
-        & netsh.exe http add urlacl "url=$webPrefix" "sddl=D:(A;;GX;;;BU)"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Could not reserve $webPrefix. netsh returned exit code $LASTEXITCODE."
-        }
-    } else {
-        Write-Host "Web host URL reservation already exists."
-    }
+    Ensure-UrlReservation -Prefix $webPrefix
 
 
     Write-Host "Creating or refreshing the KeyPanel TLS certificate..."
