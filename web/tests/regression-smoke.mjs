@@ -36,6 +36,9 @@ assert.ok(cs.includes("private static bool StartWebAppServer()"), "Web App start
 assert.ok(js.includes('$("#dashboard-connection").textContent="Paired · Live telemetry (PIN-authenticated WS)"'), "Connection status must describe the actual non-TLS transport");
 
 assert.ok(js.includes('else if(msg.type==="error")'), "Web App must surface Companion errors");
+assert.ok(js.includes("let scrollRemainder=0"), "High-resolution scroll input must be accumulated");
+assert.ok(js.includes("Math.trunc(scrollRemainder/120)*120"), "Windows wheel messages must use 120-unit increments");
+
 assert.ok(!js.includes("Securely paired"), "Plain ws:// must not be labelled secure");
 assert.ok(!js.includes('logCommand("Triggered "+m.label)'), "Macros must not claim success on send attempt");
 console.log("KeyPanel regression smoke checks passed.");
