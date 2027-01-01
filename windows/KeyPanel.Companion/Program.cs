@@ -16,6 +16,7 @@ internal static class Program
     private const int Port = 8765;
     private const int WebPort = 8080;
     private static HttpListener? _webListener;
+    private static string _webRoot = Path.Combine(AppContext.BaseDirectory, "web");
     private static string _pin = "";
     private static HttpListener? _listener;
     private static NotifyIcon? _tray;
@@ -197,6 +198,7 @@ internal static class Program
             return;
         }
 
+        _webRoot = webRoot;
         _webListener = new HttpListener();
         _webListener.Prefixes.Add($"http://localhost:{WebPort}/");
         _webListener.Prefixes.Add($"http://127.0.0.1:{WebPort}/");
@@ -249,7 +251,7 @@ internal static class Program
                 return;
             }
 
-            var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "web"));
+            var root = Path.GetFullPath(_webRoot);
             var file = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
             if (!file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(file, Path.Combine(root, "index.html"), StringComparison.OrdinalIgnoreCase))
