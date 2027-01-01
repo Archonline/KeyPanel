@@ -217,3 +217,19 @@ body.maximized .surface-macros{gap:10px}
 @media(prefers-reduced-motion:reduce){.album-art .equalizer i{animation:none;height:38%}}
 
 .browser-controls{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#0e1726}.browser-controls>.surface-macros-head{margin:0 0 10px}.browser-controls>.surface-macros-head span{font-size:9px;color:#7185a3}.browser-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.browser-actions button{min-height:66px;border:1px solid #2b3d5b;border-radius:11px;background:#142137;color:#dceaff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.browser-actions button span{font-size:19px;color:#72c9ff}.browser-actions button b{font-size:10px}.browser-controls>p{font-size:9px;color:#8193ae;margin:10px 2px 0}.no-section-title h2,.no-section-title p{display:none}.no-section-title{min-height:0;margin:0 0 8px}.settings-divider{height:1px;background:#2b3c58;margin:20px 0}.settings-modal h3{font-size:14px;color:#dceaff;margin:10px 0}@media(max-width:500px){.browser-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.browser-actions button{min-height:56px}}
+
+#pc-idle{font-size:30px}.toggle-label{display:flex!important;align-items:center;gap:10px}.toggle-label input{width:18px;height:18px;accent-color:#e44b59}
+.battery-tiles>div small{display:block;margin-top:5px;color:#8da0bd;font-size:9px}
+.standby-screen.mode-samurai{background:radial-gradient(ellipse at 52% 46%,#a51d2d 0%,#5c0b19 42%,#18050d 100%);isolation:isolate}
+.standby-screen.mode-samurai:before{content:"";position:absolute;inset:0;background-image:url("standby-samurai.svg");background-position:center 56%;background-repeat:no-repeat;background-size:min(92vw,76vh) auto;opacity:.94;z-index:-1;animation:samurai-breathe 5s ease-in-out infinite alternate}
+.standby-screen.mode-samurai:after{content:"";position:absolute;inset:-10% -5%;pointer-events:none;background-image:radial-gradient(ellipse,#ff9a9a 0 2px,transparent 3px),radial-gradient(ellipse,#f4c0ad 0 2px,transparent 3px),radial-gradient(ellipse,#ff4a5f 0 3px,transparent 4px);background-size:170px 210px,230px 260px,290px 320px;background-position:0 -20%,70px -30%,140px -40%;animation:red-leaves-fall 9s linear infinite;z-index:0}
+.standby-screen.mode-samurai .standby-clock,.standby-screen.mode-samurai .standby-date,.standby-screen.mode-samurai .standby-system{position:relative;z-index:2;text-shadow:0 2px 18px #24000a}
+.standby-screen.mode-aurora{background:linear-gradient(145deg,#06132a,#092b3b 45%,#170d38);isolation:isolate}
+.standby-screen.mode-aurora:before{content:"";position:absolute;inset:-30%;background:conic-gradient(from 20deg,transparent,#2de0b866,#4a72ff66,transparent 55%);filter:blur(55px);animation:aurora-wave 13s ease-in-out infinite alternate}
+.standby-screen.mode-embers{background:radial-gradient(ellipse at bottom,#52200e,#16080b 65%);isolation:isolate}
+.standby-screen.mode-embers:before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,#ffbd66 0 2px,transparent 3px),radial-gradient(circle,#ff5d38 0 1.5px,transparent 3px);background-size:90px 130px,140px 180px;animation:ember-rise 7s linear infinite}
+@keyframes red-leaves-fall{from{transform:translate3d(-20px,-12%,0) rotate(0deg)}to{transform:translate3d(35px,12%,0) rotate(24deg)}}
+@keyframes samurai-breathe{from{transform:scale(1);filter:saturate(.92)}to{transform:scale(1.035);filter:saturate(1.15)}}
+@keyframes aurora-wave{from{transform:translate(-10%,8%) rotate(-12deg)}to{transform:translate(12%,-5%) rotate(18deg)}}
+@keyframes ember-rise{from{transform:translateY(18%)}to{transform:translateY(-18%)}}
+@media(prefers-reduced-motion:reduce){.standby-screen.mode-samurai:before,.standby-screen.mode-samurai:after,.standby-screen.mode-aurora:before,.standby-screen.mode-embers:before{animation:none}}
