@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const WEB_BUILD_ID = "2027.01.02-shared-standby-1";
+  const WEB_BUILD_ID = "2027.01.02-mouse-smooth-1";
   const $$ = (s) => [...document.querySelectorAll(s)];
   const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
@@ -311,12 +311,14 @@
   if(speedControl){speedControl.value=String(mouseSensitivity);speedControl.addEventListener("change",()=>{mouseSensitivity=Number(speedControl.value)||3.5;localStorage.setItem("keypanel-mouse-sensitivity",String(mouseSensitivity))})}
   let pendingMouseX=0,pendingMouseY=0,mouseFlushQueued=false,fractionalMouseX=0,fractionalMouseY=0;
   let lastMouseDiagnostic=0;
-  function flushMouseMove(){
+  function flushMouseMove(force=false){
     mouseFlushQueued=false;
     if(!pendingMouseX&&!pendingMouseY)return;
-    if(socket&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount>65536){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove);return}
+    // Keep the outbound queue short: a large backlog makes the cursor appear to pause,
+    // then catch up after the user's finger has already moved on.
+    if(!force&&socket&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount>8192){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove);return}
     const dx=pendingMouseX,dy=pendingMouseY;pendingMouseX=0;pendingMouseY=0;
-    const diagnostic=Date.now()-lastMouseDiagnostic>=500;
+    const diagnostic=Date.now()-lastMouseDiagnostic>=1000;
     if(diagnostic)lastMouseDiagnostic=Date.now();
     send({type:"mouse.move",dx,dy,diagnostic});
   }
@@ -340,7 +342,7 @@
       }
     }
   });
-  pad.addEventListener("pointerup",e=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove();clearTrackpad();try{if(pad.hasPointerCapture(e.pointerId))pad.releasePointerCapture(e.pointerId)}catch{}});
+  pad.addEventListener("pointerup",e=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove(true);clearTrackpad();try{if(pad.hasPointerCapture(e.pointerId))pad.releasePointerCapture(e.pointerId)}catch{}});
   ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,clearTrackpad));
   const wheel=$("#scroll-wheel");
   // Windows expects wheel deltas in WHEEL_DELTA (120) units. Accumulate
