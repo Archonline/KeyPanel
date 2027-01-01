@@ -278,6 +278,7 @@
   $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
   if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
-  // The Companion serves a versioned, embedded frontend. Disable legacy service workers so they cannot pin an obsolete UI.\n  if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});}\n  if("caches" in window){caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("keypanel-web-")).map(key=>caches.delete(key)))).catch(()=>{});}
+  // The Companion serves a versioned, embedded frontend. Disable legacy service workers so they cannot pin an obsolete UI.
+  if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});}\n  if("caches" in window){caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("keypanel-web-")).map(key=>caches.delete(key)))).catch(()=>{});}
   setInterval(()=>{if(paired)requestMonitor()},5000);
 })();
