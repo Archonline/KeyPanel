@@ -225,11 +225,43 @@ internal static class Program
 
     private static void ConfigureUrlReservation(string prefix)
     {
-        var output = RunCommand("netsh.exe", $"http show urlacl url={prefix}", out var exitCode);
-        if (exitCode == 0 && output.Contains(prefix, StringComparison.OrdinalIgnoreCase))
-            return;
+        const string requiredSddl = "D:(A;;GX;;;BU)";
+        string ShowReservation() => RunCommand("netsh.exe", $"http show urlacl url={prefix}", out _);
 
-        RunElevatedCommand("netsh.exe", $"http add urlacl url={prefix} sddl=D:(A;;GX;;;BU)");
+        var existing = ShowReservation();
+        if (existing.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            // A previous setup may have created this reservation before the setup marker
+            // was written. Reuse it only when it grants BUILTIN\\Users listen permission.
+            if (existing.Contains(";;;BU)", StringComparison.OrdinalIgnoreCase) ||
+                existing.Contains("BUILTIN\\\\Users", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            throw new InvalidOperationException(
+                $"The URL reservation already exists but does not grant BUILTIN\\Users permission: {prefix}. " +
+                "For safety, KeyPanel did not overwrite another application's HTTP.sys reservation. " +
+                "Inspect it with: netsh http show urlacl url=" + prefix);
+        }
+
+        try
+        {
+            RunElevatedCommand("netsh.exe", $"http add urlacl url={prefix} sddl={requiredSddl}");
+        }
+        catch (Exception addError)
+        {
+            // Close the race where another setup instance creates the URLACL after our
+            // initial query. Error 183 means the reservation already exists.
+            var afterAdd = ShowReservation();
+            if (afterAdd.Contains(prefix, StringComparison.OrdinalIgnoreCase) &&
+                (afterAdd.Contains(";;;BU)", StringComparison.OrdinalIgnoreCase) ||
+                 afterAdd.Contains("BUILTIN\\\\Users", StringComparison.OrdinalIgnoreCase)))
+                return;
+
+            throw new InvalidOperationException(
+                $"Could not create the HTTP.sys URL reservation for {prefix}. " +
+                "If Windows reports Error 183, the URL already exists; inspect it with " +
+                $"'netsh http show urlacl url={prefix}'. Original error: {addError.Message}", addError);
+        }
     }
 
     private static string RunElevatedCommand(string fileName, string arguments)
