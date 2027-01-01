@@ -150,8 +150,9 @@ internal static class Program
                 Process.Start(new ProcessStartInfo(executable) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
 
             MessageBox.Show(
-                "KeyPanel network access is configured. The companion has been started.\\r\\n\\r\\n" +
-                "Web app: http://<your-PC-IP>:8080\\r\\nPhone control: TCP 8765\\r\\n\\r\\n" +
+                "KeyPanel secure network access is configured. The companion has been started.\\r\\n\\r\\n" +
+                "Web app: https://<your-PC-IP>:8443\\r\\nSecure receiver: wss://<your-PC-IP>:8765/keypanel/\\r\\n\\r\\n" +
+                "Use Show pairing PIN to copy the SHA-256 fingerprint into Android. Export TLS certificate for browser-based access.\\r\\n" +
                 "Firewall access is limited to Private network profiles.",
                 "KeyPanel setup complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
