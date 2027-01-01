@@ -100,12 +100,13 @@
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="error")notify(msg.message||"Command failed.");
     };
-    current.onerror=()=>{if(socket===current){setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection interrupted. Reconnecting…"}};
+    current.onerror=()=>{if(socket===current){setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Cannot reach "+host+":"+port+". Check Companion, Windows receiver, shared Wi-Fi, and Private-network firewall access for TCP 8765."}};
     current.onclose=()=>{if(socket!==current)return;authenticated=false;stopKeepAlive();setConnected(false);if($("#settings-modal").classList.contains("open"))$("#modal-note").textContent="Connection lost. Reconnecting automatically…";scheduleReconnect()};
   }
   function connect(){
     const host=$("#pc-address").value.trim(),pin=$("#pc-pin").value.trim(),port=$("#pc-port").value.trim()||"8765";
-    if(!host||!/^[0-9]{6}$/.test(pin)){notify("Enter the PC address and six-digit PIN.");return}
+    if(!host||!/^[0-9]{6}$/.test(pin)){notify("Enter the PC IPv4 address and six-digit PIN.");return}
+    if((packagedAndroid || window.location.hostname !== "localhost") && /^(localhost|127\\.0\\.0\\.1)$/i.test(host)){notify("On your phone, localhost points to the phone. Enter your Windows PC IPv4 address.");$("#modal-note").textContent="Find the PC IPv4 address with ipconfig on Windows, then enter that address here.";return}
     manualDisconnect=false;reconnectAttempts=0;connectionConfig={host,pin,port};
     localStorage.setItem("keypanel-web-settings",JSON.stringify({host,port}));
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
