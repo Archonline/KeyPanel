@@ -280,3 +280,46 @@ body.maximized .surface-macros{gap:10px}
 @media(max-width:600px){.visualizer-canvas{height:145px}}
 
 /* Keep a restore affordance visible after the main header is hidden in immersive mode. */
+
+/* Settings panel scrolling and display studio */
+.modal-backdrop{overflow-y:auto;align-items:start;overscroll-behavior:contain}
+.settings-modal{max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#405675 #111b2b}
+.settings-modal::-webkit-scrollbar{width:7px}.settings-modal::-webkit-scrollbar-thumb{background:#405675;border-radius:9px}
+.settings-modal .remember-pin{display:flex;align-items:center;gap:9px;flex-wrap:wrap;letter-spacing:0}
+.settings-modal .remember-pin input{display:inline-block;width:17px;height:17px;margin:0;accent-color:#45b7f4}
+.settings-modal .remember-pin span{flex-basis:100%;padding-left:26px;color:#7185a2;font-size:9px}
+.studio-intro{font-size:11px;line-height:1.55;color:#8fa2bf;margin:0 0 13px}
+.standby-studio-preview{height:154px;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:1px solid #344967;border-radius:14px;margin:12px 0 16px;background:radial-gradient(circle at 50% 35%,#304d70,#101a2c 62%,#070c16);box-shadow:inset 0 0 35px #0008}
+.standby-studio-preview:before{content:"";position:absolute;width:150px;height:150px;border:1px solid #9cc9ed33;border-radius:50%;box-shadow:0 0 0 18px #9cc9ed0c,0 0 0 38px #9cc9ed08}
+.standby-studio-preview strong{font:500 45px 'Space Grotesk';letter-spacing:1px;color:#f0f6ff;text-shadow:0 3px 24px #b6dfff55;z-index:1}
+.standby-studio-preview span{font-size:8px;letter-spacing:2px;color:#a9c2dc;z-index:1}
+.standby-studio-preview .preview-kicker{position:absolute;top:13px;left:14px;font-size:7px;color:#8ba7c6}
+.standby-studio-preview[data-mode="samurai"]{background:radial-gradient(circle at 50% 45%,#9d2838,#3d101d 58%,#100810)}
+.standby-studio-preview[data-mode="aurora"]{background:linear-gradient(135deg,#071a2b,#14504f 50%,#21153f)}
+.standby-studio-preview[data-mode="embers"]{background:radial-gradient(ellipse at bottom,#783819,#170b12 70%)}
+.standby-studio-preview[data-mode="ambient"]{background:radial-gradient(circle at 20% 20%,#245779,#30245e 45%,#090f20)}
+.standby-upload-label{display:block;border:1px dashed #466487;border-radius:11px;padding:12px;background:#101e31;color:#c8def8!important}
+.standby-upload-label input{margin-top:9px!important;font-size:10px}
+/* Premium standby scenes: restrained typography, cinematic lighting and no hand-drawn motifs. */
+.standby-screen{gap:10px;padding:24px;background:#080e19;color:#f4f7ff}
+.standby-screen:before,.standby-screen:after{pointer-events:none}
+.standby-clock{font:400 clamp(68px,15vw,150px)/1 'Space Grotesk',sans-serif;letter-spacing:-5px;color:#f3f7ff;text-shadow:0 8px 50px #91cfff35;z-index:2}
+.standby-date{font-size:clamp(11px,2vw,16px);letter-spacing:3px;text-transform:uppercase;color:#a8bdd5;z-index:2}
+.standby-system{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#8da9c7;z-index:2;margin-top:22px}
+.standby-hint{bottom:calc(24px + env(safe-area-inset-bottom));font-size:8px;letter-spacing:3px;color:#8196b0;z-index:2}
+.standby-screen.mode-clock{background:radial-gradient(ellipse at 50% 35%,#1e3652 0%,#0c1728 48%,#060a12 100%)}
+.standby-screen.mode-clock:before,.standby-screen.mode-system:before{content:"";position:absolute;width:min(74vw,58vh);aspect-ratio:1;border:1px solid #b8dcff1c;border-radius:50%;box-shadow:0 0 0 22px #b8dcff08,0 0 0 54px #b8dcff06,0 0 90px #4b9de51c}
+.standby-screen.mode-ambient{background:radial-gradient(ellipse at 20% 25%,#194e69,#172344 42%,#070b16 78%);animation:standby-drift 18s ease-in-out infinite alternate}
+.standby-screen.mode-ambient:before{content:"";position:absolute;width:65vw;height:65vw;border-radius:50%;background:radial-gradient(circle,#62d5d033,transparent 67%);filter:blur(28px);animation:standby-orbit 22s ease-in-out infinite alternate}
+.standby-screen.mode-samurai{background:radial-gradient(circle at 50% 35%,#8e2635 0%,#40111d 38%,#100911 78%);isolation:isolate}
+.standby-screen.mode-samurai:before{content:"";position:absolute;width:min(68vw,55vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 38%,#f1a4a0 0%,#b84750 38%,#6d1829 69%,transparent 70%);box-shadow:0 0 90px #f04b5a30;opacity:.72;z-index:-1}
+.standby-screen.mode-samurai:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 0 47%,#ffb2a00c 48%,transparent 49%),repeating-linear-gradient(105deg,transparent 0 90px,#ffb2a00a 91px 92px,transparent 93px 180px);opacity:.65}
+.standby-screen.mode-samurai .standby-clock{font-weight:300;text-shadow:0 4px 34px #19030a}
+.standby-screen.mode-aurora{background:linear-gradient(145deg,#061321,#0a3540 48%,#17112e);isolation:isolate}
+.standby-screen.mode-aurora:before{content:"";position:absolute;inset:-25%;background:conic-gradient(from 20deg at 50% 40%,transparent,#28d6b34a,#5b7cff52,transparent 58%);filter:blur(62px);animation:aurora-wave 18s ease-in-out infinite alternate}
+.standby-screen.mode-embers{background:radial-gradient(ellipse at 50% 100%,#482719,#160d13 58%,#080a12);isolation:isolate}
+.standby-screen.mode-embers:before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,#ffbd66 0 1px,transparent 2px),radial-gradient(circle,#ff7048 0 1px,transparent 2px);background-size:110px 150px,190px 230px;animation:ember-rise 12s linear infinite;opacity:.5}
+.standby-screen.mode-photo{background-color:#070b14;background-size:cover;background-position:center}
+.standby-screen.mode-photo:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#03071122,#03071188)}
+@media(prefers-reduced-motion:reduce){.standby-screen.mode-ambient,.standby-screen.mode-ambient:before,.standby-screen.mode-aurora:before,.standby-screen.mode-embers:before{animation:none}}
+@media(max-width:520px){.modal-backdrop{padding:10px}.settings-modal{max-height:calc(100dvh - 20px);padding:23px 19px}.standby-studio-preview{height:132px}}
