@@ -339,7 +339,7 @@ internal static class Program
                 "The KeyPanel network receiver could not start." + Environment.NewLine + Environment.NewLine +
                 detail + Environment.NewLine + Environment.NewLine +
                 "Windows error code: " + ex.NativeErrorCode + Environment.NewLine +
-                "The tray app will remain open, but Android cannot connect until the receiver starts.",
+                "KeyPanel Companion will close because its receiver could not start. Resolve the port or permission error, then launch it again.",
                 "KeyPanel receiver error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
