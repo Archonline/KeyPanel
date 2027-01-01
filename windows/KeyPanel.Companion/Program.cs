@@ -150,6 +150,44 @@ internal static class Program
     private static void StartWebAppServer()
     {
         var webRoot = Path.Combine(AppContext.BaseDirectory, "web");
+
+        // The Web UI is embedded in the Companion as a fallback. This keeps
+        // the desktop app usable even when someone extracts or copies only the EXE.
+        if (!Directory.Exists(webRoot) || !File.Exists(Path.Combine(webRoot, "index.html")))
+        {
+            try
+            {
+                var resources = typeof(Program).Assembly.GetManifestResourceNames()
+                    .Where(name => name.StartsWith("KeyPanel.Web.", StringComparison.Ordinal))
+                    .ToArray();
+                if (resources.Length > 0)
+                {
+                    webRoot = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "KeyPanel", "web");
+                    Directory.CreateDirectory(webRoot);
+                    var assembly = typeof(Program).Assembly;
+                    foreach (var resourceName in resources)
+                    {
+                        var fileName = resourceName["KeyPanel.Web.".Length..];
+                        if (string.IsNullOrWhiteSpace(fileName)) continue;
+                        using var input = assembly.GetManifestResourceStream(resourceName);
+                        if (input is null) continue;
+                        var destination = Path.Combine(webRoot, fileName);
+                        using var output = File.Create(destination);
+                        input.CopyTo(output);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SetStatus("KeyPanel Companion — Web UI extraction failed");
+                MessageBox.Show("KeyPanel could not extract its embedded Web App files.\\r\\n\\r\\n" + ex.Message,
+                    "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+        }
+
         if (!Directory.Exists(webRoot) || !File.Exists(Path.Combine(webRoot, "index.html")))
         {
             MessageBox.Show(
