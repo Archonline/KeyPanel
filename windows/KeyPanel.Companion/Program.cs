@@ -231,7 +231,7 @@ internal static class Program
         string ListReservations() => RunCommand("netsh.exe", "http show urlacl", out var _);
         static bool HasExactReservation(string listing, string wanted)
         {
-            foreach (var line in listing.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var line in listing.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 var trimmed = line.Trim();
                 var separator = trimmed.IndexOf(':');
