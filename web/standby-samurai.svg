@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960">
+<defs><linearGradient id="hair" x2="1" y2="1"><stop stop-color="#17101d"/><stop offset=".55" stop-color="#3a1020"/><stop offset="1" stop-color="#090912"/></linearGradient><linearGradient id="robe" x2="1" y2="1"><stop stop-color="#f4e9e5"/><stop offset=".45" stop-color="#b9b0bd"/><stop offset="1" stop-color="#4c1827"/></linearGradient><radialGradient id="halo"><stop stop-color="#ff8a8a" stop-opacity=".5"/><stop offset="1" stop-color="#ff263f" stop-opacity="0"/></radialGradient></defs>
+<circle cx="360" cy="420" r="350" fill="url(#halo)"/><circle cx="360" cy="420" r="280" fill="none" stroke="#ffb2aa" stroke-opacity=".35" stroke-width="2"/>
+<path d="M190 930 Q120 720 190 480 Q125 270 240 120 Q330 30 465 110 Q615 220 550 490 Q650 690 590 930Z" fill="url(#hair)"/>
+<path d="M260 320 Q240 185 355 160 Q480 150 490 315 L475 500 Q450 580 350 575 Q260 540 250 440Z" fill="#f0c8c0"/>
+<path d="M245 325 Q190 165 315 105 Q455 35 535 190 Q565 280 470 355 L450 245 Q385 290 315 230 Q295 300 245 325Z" fill="url(#hair)"/>
+<path d="M255 365 Q295 330 335 370 Q310 410 270 400Z M385 370 Q425 330 465 365 Q450 410 400 400Z" fill="#fff1e8"/><ellipse cx="310" cy="385" rx="15" ry="21" fill="#7b1b31"/><ellipse cx="420" cy="385" rx="15" ry="21" fill="#7b1b31"/><circle cx="314" cy="378" r="5" fill="#fff"/><circle cx="424" cy="378" r="5" fill="#fff"/>
+<path d="M350 445 Q365 455 380 444" fill="none" stroke="#9b4351" stroke-width="5" stroke-linecap="round"/><path d="M330 475 Q360 490 392 472" fill="none" stroke="#9e3c4b" stroke-width="3"/>
+<path d="M240 360 Q215 465 270 560 L220 720 Q160 800 135 960 L585 960 Q560 790 495 700 L455 550 Q510 470 475 355 Q455 420 420 430 Q380 330 335 345 Q290 425 240 360Z" fill="url(#robe)" stroke="#f5c9c2" stroke-width="4"/>
+<path d="M340 540 L370 540 L440 960 L280 960Z" fill="#7b172c"/><path d="M260 600 L350 690 L280 760 L205 680Z" fill="#f4e8e4"/><path d="M465 590 L380 690 L450 760 L525 670Z" fill="#e5d4d6"/>
+<path d="M290 610 L420 610 L405 650 L305 650Z" fill="#17121e"/><path d="M300 635 L410 635" stroke="#e9b85d" stroke-width="8"/>
+<path d="M230 215 Q170 135 245 80 Q290 45 350 95 L315 145 Q270 145 230 215Z" fill="#17101d"/><path d="M430 160 Q500 75 555 145 L510 205Z" fill="#17101d"/>
+<path d="M435 235 L535 190 L565 220 L460 275Z" fill="#c99a55"/><path d="M510 195 L585 145" stroke="#f2d9a1" stroke-width="8"/>
+<path d="M130 710 L70 930" stroke="#d7dce8" stroke-width="9"/><path d="M120 690 L165 710 L90 955 L50 940Z" fill="#242031" stroke="#e8c7c2" stroke-width="4"/>
+<path d="M80 925 L55 955 L100 965" fill="none" stroke="#e2b9b2" stroke-width="8"/>
+<g fill="#ff9b9b"><path d="M130 180q35-25 42 10q-15 40-42-10"/><path d="M590 350q35-25 42 10q-15 40-42-10"/><path d="M100 500q35-25 42 10q-15 40-42-10"/></g>
+</svg>
