@@ -96,7 +96,7 @@ assert.ok(cs.includes("12L * 1024 * 1024"), "Shared standby uploads must enforce
 assert.ok(cs.includes('"video/mp4"'), "Companion API must accept MP4 standby uploads");
 assert.ok(js.includes("async function syncStandbyLibrary()"), "Web App must synchronize the shared standby library");
 assert.ok(js.includes("keypanel-standby-selected-id"), "Selected standby artwork must be cached for offline restoration");
-assert.ok(js.includes("Animation uploaded and selected in the shared KeyPanel library."), "Uploads must target the shared Companion library");
+assert.ok(js.includes("Standby media uploaded and selected in the shared KeyPanel library."), "Uploads must target the shared Companion library");
 
 assert.ok(js.includes("socket.bufferedAmount>8192"), "Mouse movement must avoid large stale WebSocket backlogs");
 assert.ok(js.includes("flushMouseMove(true)"), "Mouse pointer release must flush the final movement batch");
