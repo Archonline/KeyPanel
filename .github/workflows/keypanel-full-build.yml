@@ -48,21 +48,13 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon :android:app:assembleDebug
 
-      - name: Upload Android APK
+      - name: Stage Android APK for unified package
         uses: actions/upload-artifact@v4
         with:
-          name: keypanel-android-apk
+          name: keypanel-build-android
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload Web App
-        uses: actions/upload-artifact@v4
-        with:
-          name: keypanel-web-app
-          path: web/
-          if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
   windows-companion:
     name: Build Windows Companion
@@ -83,9 +75,65 @@ jobs:
       - name: Upload Windows Companion and installer
         uses: actions/upload-artifact@v4
         with:
-          name: keypanel-windows-companion
+          name: keypanel-build-windows
           path: |
             publish/KeyPanel.Companion.exe
             windows/KeyPanel.Companion/Install-KeyPanel-Receiver.ps1
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
+
+  complete-package:
+    name: Assemble one complete KeyPanel download
+    runs-on: ubuntu-latest
+    needs:
+      - android-and-web
+      - windows-companion
+    steps:
+      - name: Checkout complete source
+        uses: actions/checkout@v4
+
+      - name: Download Android build
+        uses: actions/download-artifact@v4
+        with:
+          name: keypanel-build-android
+          path: package/KeyPanel/android
+
+      - name: Download Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: keypanel-build-windows
+          path: package/KeyPanel/windows/KeyPanel.Companion
+
+      - name: Assemble source plus latest binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package/KeyPanel/android package/KeyPanel/windows/KeyPanel.Companion
+          mv package/KeyPanel/android/app-debug.apk package/KeyPanel/android/KeyPanel.apk
+          cat > package/KeyPanel/INSTALL-ALL.txt <<'EOF'
+          KEYPANEL COMPLETE PACKAGE
+
+          This package contains the source code and matching build outputs from the same commit.
+
+          ANDROID
+          - android/KeyPanel.apk: install this APK on your Android phone.
+
+          WINDOWS
+          - windows/KeyPanel.Companion/KeyPanel.Companion.exe: self-contained Windows Companion application.
+          - windows/KeyPanel.Companion/Install-KeyPanel-Receiver.ps1: optional legacy WebSocket receiver setup helper.
+          - Run the PowerShell helper only if the Companion reports that Windows denied permission to listen on port 8765.
+          - The Companion executable is the Windows app; it is not a separate MSI/Inno Setup wizard.
+
+          SOURCE
+          - The rest of this folder contains the complete matching KeyPanel source, including web/ shared UI assets.
+          EOF
+          cd package
+          zip -qr ../KeyPanel-Complete.zip KeyPanel
+
+      - name: Upload single complete package
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyPanel-Complete
+          path: KeyPanel-Complete.zip
+          if-no-files-found: error
+          retention-days: 30
