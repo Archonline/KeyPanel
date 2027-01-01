@@ -408,7 +408,7 @@ internal static class Program
                             gpuAvailable = gpu.available, gpuName = gpu.name, gpuCorePercent = gpu.corePercent,
                             gpuVramUsedMb = gpu.vramUsedMb, gpuVramTotalMb = gpu.vramTotalMb, gpuVramPercent = gpu.vramPercent,
                             gpuCoreSpeedMhz = gpu.coreSpeedMhz, gpuTemperatureC = gpu.temperatureC, gpuNote = gpu.note,
-                            network, peripheralBatteries, host = Environment.MachineName
+                            network, peripheralBatteries, laptopBattery = Native.LaptopBattery(), pcIdleSeconds = Native.IdleSeconds(), host = Environment.MachineName
                         });
                     }
                     else if (type == "key.tap")
@@ -542,6 +542,12 @@ static class Native {
     [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Auto)] struct MEMORYSTATUSEX { public uint dwLength,dwMemoryLoad; public ulong ullTotalPhys,ullAvailPhys,ullTotalPageFile,ullAvailPageFile,ullTotalVirtual,ullAvailVirtual,ullAvailExtendedVirtual; }
     [DllImport("kernel32.dll", CharSet=CharSet.Auto, SetLastError=true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX s);
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out FILETIME idle,out FILETIME kernel,out FILETIME user);
+    [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+    [StructLayout(LayoutKind.Sequential)] struct SYSTEM_POWER_STATUS { public byte ACLineStatus,BatteryFlag,BatteryLifePercent,SystemStatusFlag; public uint BatteryLifeTime,BatteryFullLifeTime; }
+    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+    public static double IdleSeconds() { var info=new LASTINPUTINFO { cbSize=(uint)Marshal.SizeOf<LASTINPUTINFO>() }; return GetLastInputInfo(ref info)?Math.Max(0,(uint)Environment.TickCount-info.dwTime)/1000.0:0; }
+    public static object LaptopBattery() { if(!GetSystemPowerStatus(out var s) || s.BatteryLifePercent==255 || (s.BatteryFlag&128)!=0) return new { name="Laptop battery", levelPercent=(int?)null, status="Not reported" }; return new { name="Laptop battery", levelPercent=(int?)s.BatteryLifePercent, status=(s.BatteryFlag&8)!=0?"Charging":(s.ACLineStatus==1?"On AC":"Discharging") }; }
     [StructLayout(LayoutKind.Sequential)] struct FILETIME { public uint low,high; public ulong Value => ((ulong)high<<32)|low; }
     static ulong lastIdle,lastTotal;
     public static (long used,long free,long total,double load) Memory() { var s=new MEMORYSTATUSEX { dwLength=(uint)Marshal.SizeOf<MEMORYSTATUSEX>() }; if(!GlobalMemoryStatusEx(ref s)) return (0,0,0,0); return ((long)((s.ullTotalPhys-s.ullAvailPhys)/1048576),(long)(s.ullAvailPhys/1048576),(long)(s.ullTotalPhys/1048576),s.dwMemoryLoad); }
