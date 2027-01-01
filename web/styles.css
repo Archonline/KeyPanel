@@ -323,3 +323,9 @@ body.maximized .surface-macros{gap:10px}
 .standby-screen.mode-photo:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#03071122,#03071188)}
 @media(prefers-reduced-motion:reduce){.standby-screen.mode-ambient,.standby-screen.mode-ambient:before,.standby-screen.mode-aurora:before,.standby-screen.mode-embers:before{animation:none}}
 @media(max-width:520px){.modal-backdrop{padding:10px}.settings-modal{max-height:calc(100dvh - 20px);padding:23px 19px}.standby-studio-preview{height:132px}}
+
+/* Media-only standby: edge-to-edge artwork/video, with no clock, labels or exit control. */
+.standby-screen.mode-media{padding:0!important;gap:0!important;background:#000!important}
+.standby-screen.mode-media:before,.standby-screen.mode-media:after{display:none!important}
+.standby-screen.mode-media .standby-clock,.standby-screen.mode-media .standby-date,.standby-screen.mode-media .standby-system,.standby-screen.mode-media .standby-hint{display:none!important}
+.standby-screen .standby-video{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}
