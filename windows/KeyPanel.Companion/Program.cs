@@ -10,6 +10,7 @@ using System.Text;
 using System.Net.NetworkInformation;
 using System.Management;
 using Windows.Media.Control;
+using NAudio.Wave;
 
 internal static class Program
 {
@@ -63,6 +64,7 @@ internal static class Program
         };
         _tray.DoubleClick += (_, _) => ShowPin();
         Application.ApplicationExit += (_, _) => StopReceiver();
+        AudioSpectrum.Start();
         StartWebAppServer();
         StartReceiver();
         Application.Run();
@@ -778,4 +780,75 @@ static class Native {
     static void Mouse(uint flag,int data=0) { var x=new INPUT { type=0,U=new InputUnion { mi=new MOUSEINPUT { dwFlags=flag,mouseData=(uint)data } } }; SendInput(1,new[]{x},Marshal.SizeOf<INPUT>()); }
     public static void Click(string? b) { var (down,up)=b=="right"?(8u,16u):(2u,4u); Mouse(down); Mouse(up); }
     public static void Scroll(int d) => Mouse(0x0800,d);
+}
+
+internal static class AudioSpectrum
+{
+    private const int SampleCount = 512;
+    private static readonly float[] Samples = new float[SampleCount];
+    private static readonly object Gate = new();
+    private static int _write;
+    private static WasapiLoopbackCapture? _capture;
+
+    public static void Start()
+    {
+        try
+        {
+            _capture = new WasapiLoopbackCapture();
+            _capture.DataAvailable += (_, e) =>
+            {
+                var format = _capture.WaveFormat;
+                var bytesPerSample = Math.Max(1, format.BitsPerSample / 8);
+                var frameSize = bytesPerSample * Math.Max(1, format.Channels);
+                lock (Gate)
+                {
+                    for (var offset = 0; offset + frameSize <= e.BytesRecorded; offset += frameSize)
+                    {
+                        double mono = 0;
+                        for (var channel = 0; channel < format.Channels; channel++)
+                        {
+                            var sampleOffset = offset + channel * bytesPerSample;
+                            float value = format.Encoding == WaveFormatEncoding.IeeeFloat && bytesPerSample == 4
+                                ? BitConverter.ToSingle(e.Buffer, sampleOffset)
+                                : format.BitsPerSample == 16
+                                    ? BitConverter.ToInt16(e.Buffer, sampleOffset) / 32768f
+                                    : 0f;
+                            mono += value;
+                        }
+                        Samples[_write] = (float)(mono / Math.Max(1, format.Channels));
+                        _write = (_write + 1) % SampleCount;
+                    }
+                }
+            };
+            _capture.RecordingStopped += (_, _) => { };
+            _capture.StartRecording();
+        }
+        catch { _capture = null; }
+    }
+
+    public static float[] GetBands()
+    {
+        var data = new float[SampleCount];
+        lock (Gate)
+        {
+            for (var i = 0; i < SampleCount; i++) data[i] = Samples[(_write + i) % SampleCount];
+        }
+        const int bandCount = 32;
+        var result = new float[bandCount];
+        for (var band = 0; band < bandCount; band++)
+        {
+            var frequencyBin = (int)Math.Round(1 * Math.Pow(180, (double)band / (bandCount - 1)));
+            double real = 0, imaginary = 0;
+            for (var n = 0; n < SampleCount; n++)
+            {
+                var window = 0.5 - 0.5 * Math.Cos(2 * Math.PI * n / (SampleCount - 1));
+                var angle = 2 * Math.PI * frequencyBin * n / SampleCount;
+                var sample = data[n] * window;
+                real += sample * Math.Cos(angle);
+                imaginary -= sample * Math.Sin(angle);
+            }
+            result[band] = (float)Math.Clamp(Math.Sqrt(real * real + imaginary * imaginary) / SampleCount * 12, 0, 1);
+        }
+        return result;
+    }
 }
