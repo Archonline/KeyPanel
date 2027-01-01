@@ -259,6 +259,33 @@ internal static class Program
                 return;
             }
 
+            var origin = request.Headers["Origin"];
+            if (!IsAllowedOrigin(request))
+            {
+                context.Response.StatusCode = 403;
+                context.Response.Close();
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(origin))
+            {
+                context.Response.Headers["Access-Control-Allow-Origin"] = origin == "null" ? "*" : origin;
+                context.Response.Headers["Vary"] = "Origin";
+            }
+            if (request.HttpMethod == "OPTIONS")
+            {
+                context.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS";
+                context.Response.Headers["Access-Control-Allow-Headers"] = "Content-Type, X-KeyPanel-PIN";
+                context.Response.Headers["Access-Control-Max-Age"] = "600";
+                context.Response.StatusCode = 204;
+                context.Response.Close();
+                return;
+            }
+            if (request.Url?.AbsolutePath.StartsWith("/api/standby", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                await HandleStandbyApi(context);
+                return;
+            }
+
             var relative = Uri.UnescapeDataString(request.Url?.AbsolutePath.TrimStart('/') ?? "");
             if (string.IsNullOrWhiteSpace(relative)) relative = "index.html";
             if (relative.Contains('\\') || relative.Split('/').Any(part => part == ".."))
@@ -312,6 +339,143 @@ internal static class Program
         {
             try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
         }
+    }
+
+
+    private sealed record StandbyItem(string Id, string Name, long Added, string Type, long Size);
+    private static string StandbyRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyPanel", "standby-library");
+    private static string StandbyMetaPath(string id) => Path.Combine(StandbyRoot, id + ".json");
+    private static string StandbyBlobPath(string id) => Path.Combine(StandbyRoot, id + ".blob");
+
+    private static async Task WriteStandbyJson(HttpListenerResponse response, int status, object value)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        response.StatusCode = status;
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes);
+        response.Close();
+    }
+
+    private static string? ReadSelectedStandbyId()
+    {
+        try
+        {
+            var path = Path.Combine(StandbyRoot, "selected.json");
+            if (!File.Exists(path)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            return doc.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+        }
+        catch { return null; }
+    }
+
+    private static async Task HandleStandbyApi(HttpListenerContext context)
+    {
+        var request = context.Request;
+        var response = context.Response;
+        var remoteKey = request.RemoteEndPoint?.Address.ToString() ?? "unknown";
+        var suppliedPin = request.Headers["X-KeyPanel-PIN"] ?? "";
+        if (!TryAuthenticate(remoteKey, suppliedPin, _pin))
+        {
+            await WriteStandbyJson(response, 401, new { error = "Pairing PIN is missing, invalid, or temporarily locked." });
+            return;
+        }
+
+        Directory.CreateDirectory(StandbyRoot);
+        var path = request.Url?.AbsolutePath.TrimEnd('/') ?? "/api/standby";
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 3 && segments[2] == "library" && request.HttpMethod == "GET")
+        {
+            var items = Directory.GetFiles(StandbyRoot, "*.json")
+                .Where(p => Path.GetFileName(p) != "selected.json")
+                .Select(p => { try { return JsonSerializer.Deserialize<StandbyItem>(File.ReadAllText(p)); } catch { return null; } })
+                .Where(x => x is not null && File.Exists(StandbyBlobPath(x.Id)))
+                .OrderByDescending(x => x!.Added)
+                .ToArray();
+            await WriteStandbyJson(response, 200, new { items, selectedId = ReadSelectedStandbyId() });
+            return;
+        }
+
+        if (segments.Length == 3 && segments[2] == "upload" && request.HttpMethod == "POST")
+        {
+            const long maxBytes = 12L * 1024 * 1024;
+            if (request.ContentLength64 < 1 || request.ContentLength64 > maxBytes)
+            {
+                await WriteStandbyJson(response, 413, new { error = "Animation must be between 1 byte and 12 MB." });
+                return;
+            }
+            var type = (request.ContentType ?? "").Split(';')[0].Trim().ToLowerInvariant();
+            if (type is not ("image/gif" or "image/webp" or "image/png" or "image/jpeg"))
+            {
+                await WriteStandbyJson(response, 415, new { error = "Only GIF, WebP, PNG and JPG files are supported." });
+                return;
+            }
+            var name = Path.GetFileName(request.QueryString["name"] ?? "standby-image");
+            if (string.IsNullOrWhiteSpace(name)) name = "standby-image";
+            if (name.Length > 120) name = name[..120];
+            var id = Guid.NewGuid().ToString("N");
+            var blobPath = StandbyBlobPath(id);
+            await using (var output = File.Create(blobPath))
+            {
+                var buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = await request.InputStream.ReadAsync(buffer)) > 0)
+                {
+                    total += read;
+                    if (total > maxBytes) { output.Close(); File.Delete(blobPath); await WriteStandbyJson(response, 413, new { error = "Animation exceeds the 12 MB limit." }); return; }
+                    await output.WriteAsync(buffer.AsMemory(0, read));
+                }
+                if (total == 0) { output.Close(); File.Delete(blobPath); await WriteStandbyJson(response, 400, new { error = "The uploaded file was empty." }); return; }
+                var item = new StandbyItem(id, name, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), type, total);
+                await File.WriteAllTextAsync(StandbyMetaPath(id), JsonSerializer.Serialize(item));
+            }
+            await WriteStandbyJson(response, 201, new { id });
+            return;
+        }
+
+        if (segments.Length == 4 && segments[2] == "item" && Guid.TryParseExact(segments[3], "N", out _) )
+        {
+            var id = segments[3];
+            var metaPath = StandbyMetaPath(id);
+            var blobPath = StandbyBlobPath(id);
+            if (request.HttpMethod == "GET")
+            {
+                if (!File.Exists(metaPath) || !File.Exists(blobPath)) { await WriteStandbyJson(response, 404, new { error = "Animation not found." }); return; }
+                var item = JsonSerializer.Deserialize<StandbyItem>(await File.ReadAllTextAsync(metaPath));
+                response.ContentType = item?.Type ?? "application/octet-stream";
+                response.Headers["Cache-Control"] = "no-store";
+                response.ContentLength64 = new FileInfo(blobPath).Length;
+                await using var stream = File.OpenRead(blobPath);
+                await stream.CopyToAsync(response.OutputStream);
+                response.Close();
+                return;
+            }
+            if (request.HttpMethod == "DELETE")
+            {
+                if (File.Exists(metaPath)) File.Delete(metaPath);
+                if (File.Exists(blobPath)) File.Delete(blobPath);
+                if (ReadSelectedStandbyId() == id) await File.WriteAllTextAsync(Path.Combine(StandbyRoot, "selected.json"), "{\"id\":null}");
+                await WriteStandbyJson(response, 200, new { deleted = id });
+                return;
+            }
+        }
+
+        if (segments.Length == 3 && segments[2] == "selection" && request.HttpMethod == "PUT")
+        {
+            using var doc = await JsonDocument.ParseAsync(request.InputStream);
+            var id = doc.RootElement.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.String ? idElement.GetString() : null;
+            if (id is not null && (!Guid.TryParseExact(id, "N", out _) || !File.Exists(StandbyMetaPath(id)) || !File.Exists(StandbyBlobPath(id))))
+            {
+                await WriteStandbyJson(response, 404, new { error = "Selected animation does not exist in the shared library." });
+                return;
+            }
+            await File.WriteAllTextAsync(Path.Combine(StandbyRoot, "selected.json"), JsonSerializer.Serialize(new { id }));
+            await WriteStandbyJson(response, 200, new { selectedId = id });
+            return;
+        }
+
+        await WriteStandbyJson(response, 404, new { error = "Unknown standby library endpoint." });
     }
 
     private static bool StartReceiver()
@@ -445,7 +609,7 @@ internal static class Program
                         authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
                         await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
-                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-standby-studio-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
+                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-shared-standby-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
