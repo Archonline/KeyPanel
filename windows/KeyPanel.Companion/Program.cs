@@ -867,47 +867,74 @@ internal static class AudioSpectrum
     private const int SampleCount = 512;
     private static readonly float[] Samples = new float[SampleCount];
     private static readonly object Gate = new();
+    private static readonly object CaptureGate = new();
     private static int _write;
     private static WasapiLoopbackCapture? _capture;
 
     public static void Start()
     {
-        try
+        lock (CaptureGate)
         {
-            _capture = new WasapiLoopbackCapture();
-            _capture.DataAvailable += (_, e) =>
+            if (_capture is not null) return;
+            WasapiLoopbackCapture? capture = null;
+            try
             {
-                var format = _capture.WaveFormat;
-                var bytesPerSample = Math.Max(1, format.BitsPerSample / 8);
-                var frameSize = bytesPerSample * Math.Max(1, format.Channels);
-                lock (Gate)
+                capture = new WasapiLoopbackCapture();
+                _capture = capture;
+                capture.DataAvailable += (_, e) =>
                 {
-                    for (var offset = 0; offset + frameSize <= e.BytesRecorded; offset += frameSize)
+                    var format = capture.WaveFormat;
+                    var bytesPerSample = Math.Max(1, format.BitsPerSample / 8);
+                    var frameSize = bytesPerSample * Math.Max(1, format.Channels);
+                    lock (Gate)
                     {
-                        double mono = 0;
-                        for (var channel = 0; channel < format.Channels; channel++)
+                        for (var offset = 0; offset + frameSize <= e.BytesRecorded; offset += frameSize)
                         {
-                            var sampleOffset = offset + channel * bytesPerSample;
-                            float value = format.Encoding == WaveFormatEncoding.IeeeFloat && bytesPerSample == 4
-                                ? BitConverter.ToSingle(e.Buffer, sampleOffset)
-                                : format.BitsPerSample == 16
-                                    ? BitConverter.ToInt16(e.Buffer, sampleOffset) / 32768f
-                                    : 0f;
-                            mono += value;
+                            double mono = 0;
+                            for (var channel = 0; channel < format.Channels; channel++)
+                            {
+                                var sampleOffset = offset + channel * bytesPerSample;
+                                float value = format.BitsPerSample switch
+                                {
+                                    32 => BitConverter.ToSingle(e.Buffer, sampleOffset),
+                                    16 => BitConverter.ToInt16(e.Buffer, sampleOffset) / 32768f,
+                                    24 => ReadInt24(e.Buffer, sampleOffset) / 8388608f,
+                                    _ => 0f
+                                };
+                                mono += float.IsFinite(value) ? value : 0f;
+                            }
+                            Samples[_write] = (float)(mono / Math.Max(1, format.Channels));
+                            _write = (_write + 1) % SampleCount;
                         }
-                        Samples[_write] = (float)(mono / Math.Max(1, format.Channels));
-                        _write = (_write + 1) % SampleCount;
                     }
-                }
-            };
-            _capture.RecordingStopped += (_, _) => { };
-            _capture.StartRecording();
+                };
+                capture.RecordingStopped += (_, _) =>
+                {
+                    lock (CaptureGate)
+                    {
+                        if (ReferenceEquals(_capture, capture)) _capture = null;
+                    }
+                    try { capture.Dispose(); } catch { }
+                };
+                capture.StartRecording();
+            }
+            catch
+            {
+                _capture = null;
+                try { capture?.Dispose(); } catch { }
+            }
         }
-        catch { _capture = null; }
+    }
+
+    private static int ReadInt24(byte[] buffer, int offset)
+    {
+        var value = buffer[offset] | (buffer[offset + 1] << 8) | (buffer[offset + 2] << 16);
+        return (value & 0x800000) != 0 ? value | unchecked((int)0xFF000000) : value;
     }
 
     public static float[] GetBands()
     {
+        if (_capture is null) Start();
         var data = new float[SampleCount];
         lock (Gate)
         {
@@ -917,7 +944,7 @@ internal static class AudioSpectrum
         var result = new float[bandCount];
         for (var band = 0; band < bandCount; band++)
         {
-            var frequencyBin = (int)Math.Round(1 * Math.Pow(180, (double)band / (bandCount - 1)));
+            var frequencyBin = (int)Math.Round(Math.Pow(180, (double)band / (bandCount - 1)));
             double real = 0, imaginary = 0;
             for (var n = 0; n < SampleCount; n++)
             {
