@@ -65,8 +65,18 @@ internal static class Program
         _tray.DoubleClick += (_, _) => ShowPin();
         Application.ApplicationExit += (_, _) => StopReceiver();
         AudioSpectrum.Start();
-        StartWebAppServer();
-        StartReceiver();
+        // The Web App and command receiver are one service: never leave a
+        // dashboard running when the receiver failed to bind (or vice versa).
+        if (!StartReceiver())
+        {
+            StopReceiver();
+            return;
+        }
+        if (!StartWebAppServer())
+        {
+            StopReceiver();
+            return;
+        }
         Application.Run();
     }
 
@@ -150,7 +160,7 @@ internal static class Program
         if (_statusItem is not null) _statusItem.Text = message;
     }
 
-    private static void StartWebAppServer()
+    private static bool StartWebAppServer()
     {
         // Always use the frontend embedded in THIS Companion build.
         // Do not trust an old adjacent web folder or a previous extraction.
@@ -191,7 +201,7 @@ internal static class Program
             SetStatus("KeyPanel Companion — Web UI extraction failed");
             MessageBox.Show("KeyPanel could not extract the Web App bundled with this Companion.\\r\\n\\r\\n" + ex.Message,
                 "KeyPanel Web App", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
+            return false;
         }
 
         if (!Directory.Exists(webRoot) || !File.Exists(Path.Combine(webRoot, "index.html")))
@@ -200,7 +210,7 @@ internal static class Program
                 "This KeyPanel Companion build does not contain a complete Web App. Download the latest KeyPanel-Complete package.",
                 "KeyPanel Web App unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
             SetStatus("KeyPanel Companion — Web App files missing");
-            return;
+            return false;
         }
 
         _webRoot = webRoot;
@@ -211,6 +221,7 @@ internal static class Program
         {
             _webListener.Start();
             _ = ServeWebAppLoop();
+            return true;
             SetStatus($"KeyPanel Companion — Web App :{WebPort} · receiver :{Port}");
         }
         catch (HttpListenerException ex)
@@ -302,7 +313,7 @@ internal static class Program
         }
     }
 
-    private static void StartReceiver()
+    private static bool StartReceiver()
     {
         _listener = new HttpListener();
         _listener.Prefixes.Add($"http://+:{Port}/keypanel/");
@@ -312,6 +323,7 @@ internal static class Program
             SetStatus($"KeyPanel Companion — listening on port {Port}");
             _tray!.ShowBalloonTip(2500, "KeyPanel Companion", "Running in the system tray. Right-click for pairing options.", ToolTipIcon.Info);
             _ = AcceptLoop();
+            return true;
         }
         catch (HttpListenerException ex)
         {
