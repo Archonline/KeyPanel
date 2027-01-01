@@ -62,3 +62,9 @@ assert.ok(!js.includes("Securely paired"), "Plain ws:// must not be labelled sec
 assert.ok(!js.includes('logCommand("Triggered "+m.label)'), "Macros must not claim success on send attempt");
 console.log("KeyPanel regression smoke checks passed.");
 console.log("Checked " + idSet.size + " HTML IDs, " + keyNames.length + " keypad keys, and keyboard/mouse protocol handlers.");
+
+assert.ok(html.includes('data-key="CLEAR"'), "Numpad Clear control must remain available");
+assert.ok(cs.includes('"CLEAR" => 0x2E'), "Numpad Clear must map to the Windows Delete key for reliable field clearing");
+assert.ok((html.match(/class="browser-controls"/g)||[]).length >= 2, "Browser tab controls must be available on both Deck and Mouse views");
+assert.ok(!html.includes('id="restore-workspace"'), "Duplicate restore button must be removed");
+assert.ok(!js.includes('$("#restore-workspace")'), "Maximize restore must use the single topbar toggle");
