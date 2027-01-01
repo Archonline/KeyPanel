@@ -6,6 +6,7 @@
   $("#pc-address").value = settings.host || window.location.hostname;
   $("#pc-pin").value = settings.pin || "";
   $("#pc-port").value = settings.port || "8765";
+  if (settings.host && /^[0-9]{6}$/.test(String(settings.pin || ""))) connectionConfig = { host:String(settings.host), pin:String(settings.pin), port:String(settings.port || "8765") };
   const pages = {
     deck:["Macro Deck","Your most-used actions, one touch away."],
     media:["Media Center","Playback and audio controls for your PC."],
@@ -200,13 +201,34 @@
   const speedControl=$("#mouse-sensitivity");
   let mouseSensitivity=Number(localStorage.getItem("keypanel-mouse-sensitivity")||"3.5");
   if(speedControl){speedControl.value=String(mouseSensitivity);speedControl.addEventListener("change",()=>{mouseSensitivity=Number(speedControl.value)||3.5;localStorage.setItem("keypanel-mouse-sensitivity",String(mouseSensitivity))})}
-  let pendingMouseX=0,pendingMouseY=0,mouseFlushQueued=false;
-  function flushMouseMove(){mouseFlushQueued=false;if(!pendingMouseX&&!pendingMouseY)return;const dx=pendingMouseX,dy=pendingMouseY;pendingMouseX=0;pendingMouseY=0;send({type:"mouse.move",dx,dy})}
+  let pendingMouseX=0,pendingMouseY=0,mouseFlushQueued=false,fractionalMouseX=0,fractionalMouseY=0;
+  function flushMouseMove(){
+    mouseFlushQueued=false;
+    if(!pendingMouseX&&!pendingMouseY)return;
+    if(socket&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount>65536){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove);return}
+    const dx=pendingMouseX,dy=pendingMouseY;pendingMouseX=0;pendingMouseY=0;
+    send({type:"mouse.move",dx,dy});
+  }
   function queueMouseMove(dx,dy){pendingMouseX+=dx;pendingMouseY+=dy;if(!mouseFlushQueued){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove)}}
-  function clearTrackpad(){lastPointer=null;pointerStart=null;pendingMouseX=0;pendingMouseY=0;mouseFlushQueued=false}
+  function clearTrackpad(){lastPointer=null;pointerStart=null;pendingMouseX=0;pendingMouseY=0;mouseFlushQueued=false;fractionalMouseX=0;fractionalMouseY=0}
   pad.addEventListener("contextmenu",e=>e.preventDefault());
-  pad.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;try{pad.setPointerCapture(e.pointerId)}catch{}});
-  pad.addEventListener("pointermove",e=>{if(!lastPointer||!pointerStart)return;e.preventDefault();const rawX=e.clientX-lastPointer.x,rawY=e.clientY-lastPointer.y;const distance=Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y);if(distance>6)pointerMoved=true;lastPointer={x:e.clientX,y:e.clientY};if(rawX||rawY){const gain=mouseSensitivity*(1+Math.min(1.5,Math.hypot(rawX,rawY)/18)*0.35);queueMouseMove(Math.round(rawX*gain),Math.round(rawY*gain))}});
+  pad.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;fractionalMouseX=0;fractionalMouseY=0;try{pad.setPointerCapture(e.pointerId)}catch{}});
+  pad.addEventListener("pointermove",e=>{
+    if(!lastPointer||!pointerStart)return;e.preventDefault();
+    const samples=typeof e.getCoalescedEvents==="function"?e.getCoalescedEvents():[e];
+    for(const sample of (samples.length?samples:[e])){
+      const rawX=sample.clientX-lastPointer.x,rawY=sample.clientY-lastPointer.y;
+      if(Math.hypot(sample.clientX-pointerStart.x,sample.clientY-pointerStart.y)>6)pointerMoved=true;
+      lastPointer={x:sample.clientX,y:sample.clientY};
+      if(rawX||rawY){
+        const gain=mouseSensitivity*(1+Math.min(1.5,Math.hypot(rawX,rawY)/18)*0.35);
+        const totalX=fractionalMouseX+rawX*gain,totalY=fractionalMouseY+rawY*gain;
+        const dx=Math.trunc(totalX),dy=Math.trunc(totalY);
+        fractionalMouseX=totalX-dx;fractionalMouseY=totalY-dy;
+        if(dx||dy)queueMouseMove(dx,dy);
+      }
+    }
+  });
   pad.addEventListener("pointerup",e=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove();clearTrackpad();try{if(pad.hasPointerCapture(e.pointerId))pad.releasePointerCapture(e.pointerId)}catch{}});
   ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,clearTrackpad));
   const wheel=$("#scroll-wheel");
@@ -235,7 +257,7 @@
   document.addEventListener("keydown",e=>{if(e.altKey&&e.key>="1"&&e.key<="6"){e.preventDefault();showView(["deck","media","apps","numpad","mouse","system"][Number(e.key)-1])}else if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key>="1"&&e.key<="9"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){const m=macros[Number(e.key)-1];if(m){e.preventDefault();runMacro(m)}}else if(e.key==="Escape"){wakeStandby();$("#macro-modal").classList.remove("open");$("#standby-modal").classList.remove("open")}});
   $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
-  if(settings.host&&settings.pin){$("#modal-note").textContent="Saved PC details are ready. Tap Connect to pair.";$("#settings-modal").classList.add("open")}
+  if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
   if("serviceWorker" in navigator && location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
   setInterval(()=>{if(paired)requestMonitor()},5000);
 })();
