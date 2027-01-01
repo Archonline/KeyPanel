@@ -4,9 +4,9 @@
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
   const settings = JSON.parse(localStorage.getItem("keypanel-web-settings") || "{}");
   $("#pc-address").value = settings.host || window.location.hostname;
-  $("#pc-pin").value = settings.pin || "";
+  // Never persist the pairing PIN; require it again after a browser reload.
+  $("#pc-pin").value = "";
   $("#pc-port").value = settings.port || "8765";
-  if (settings.host && /^[0-9]{6}$/.test(String(settings.pin || ""))) connectionConfig = { host:String(settings.host), pin:String(settings.pin), port:String(settings.port || "8765") };
   const pages = {
     deck:["Control Space","Your most-used actions, one touch away."],
     media:["Media Center","Playback and audio controls for your PC."],
@@ -104,7 +104,7 @@
     const host=$("#pc-address").value.trim(),pin=$("#pc-pin").value.trim(),port=$("#pc-port").value.trim()||"8765";
     if(!host||!/^[0-9]{6}$/.test(pin)){notify("Enter the PC address and six-digit PIN.");return}
     manualDisconnect=false;reconnectAttempts=0;connectionConfig={host,pin,port};
-    localStorage.setItem("keypanel-web-settings",JSON.stringify(connectionConfig));
+    localStorage.setItem("keypanel-web-settings",JSON.stringify({host,port}));
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
     $("#modal-note").textContent="Connecting to "+host+"…";openSocket(false);
   }
