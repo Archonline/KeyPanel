@@ -15,7 +15,7 @@
     mouse:["Mouse Control","A touch surface for cursor movement and clicks."],
     system:["System Monitor","A live view of your connected Windows device."]
   };
-  let activeProfile=localStorage.getItem("keypanel-profile")||"Default", editIndex=-1, idleTimer=null, macroTarget="deck", surfaceMacros=JSON.parse(localStorage.getItem("keypanel-surface-macros")||"{\"numpad\":[],\"mouse\":[]}"), appsEditMode=false, appEdits=JSON.parse(localStorage.getItem("keypanel-app-edits")||"{}"), appOrder=JSON.parse(localStorage.getItem("keypanel-app-order")||"[]"), currentApps=[];
+  let activeProfile=localStorage.getItem("keypanel-profile")||"Default", editIndex=-1, idleTimer=null, expandTimer=null, activeView="deck", macroTarget="deck", surfaceMacros=JSON.parse(localStorage.getItem("keypanel-surface-macros")||"{\"numpad\":[],\"mouse\":[]}"), appsEditMode=false, appEdits=JSON.parse(localStorage.getItem("keypanel-app-edits")||"{}"), appOrder=JSON.parse(localStorage.getItem("keypanel-app-order")||"[]"), currentApps=[];
   const baseMacros=[...$("#macro-grid").children].map(e=>({label:e.querySelector("b").textContent,icon:e.querySelector(".tile-icon").textContent,sub:e.querySelector("small").textContent,color:[...e.classList].find(x=>["blue","violet","cyan","amber","pink","green","red"].includes(x))||"blue",action:e.dataset.action,app:e.dataset.app,media:e.dataset.media}));
   const profilePresets={
     Default:baseMacros,
@@ -174,6 +174,7 @@
   $("#connect-button").addEventListener("click",connect);
   function showView(view){
     if(!pages[view])return;
+    activeView=view;clearTimeout(expandTimer);expandTimer=setTimeout(()=>{if(activeView===view&&!document.body.classList.contains("maximized"))setMaximized(true)},10000);
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
     $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
     $("#page-name").textContent=pages[view][0];$("#page-title").textContent=pages[view][0];$("#page-subtitle").textContent=pages[view][1];
@@ -244,7 +245,7 @@
   function updateStandby(){const now=new Date();$("#standby-clock").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("#standby-date").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});$("#standby-system").textContent=paired?$("#mini-host").textContent+" · CPU "+$("#mini-cpu").textContent+" · RAM "+$("#mini-ram").textContent:"KEYPANEL · READY"}
   function showStandby(){const e=$("#standby-screen"),mode=$("#standby-mode").value;e.className="standby-screen show mode-"+mode;updateStandby();if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}
   function wakeStandby(){$("#standby-screen").classList.remove("show");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});resetIdle()}
-  function resetIdle(){clearTimeout(idleTimer);const seconds=Number($("#standby-delay").value);if(seconds)idleTimer=setTimeout(showStandby,seconds*1000)}
+  function resetIdle(){clearTimeout(idleTimer);const seconds=Number($("#standby-delay").value||30);if(seconds)idleTimer=setTimeout(showStandby,seconds*1000)}
   $("#standby-delay").addEventListener("change",resetIdle);$("#standby-mode").addEventListener("change",()=>{if($("#standby-screen").classList.contains("show"))showStandby()});
   $("#standby-file").addEventListener("change",e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{$("#standby-screen").style.backgroundImage="linear-gradient(#05091499,#05091499),url("+JSON.stringify(r.result)+")";$("#standby-screen").style.backgroundSize="cover";$("#standby-mode").value="photo"};r.readAsDataURL(f)}});
   ["pointerdown","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{$("#standby-screen").classList.contains("show")?wakeStandby():resetIdle()},{passive:true}));resetIdle();setInterval(()=>{if($("#standby-screen").classList.contains("show"))updateStandby()},1000);
