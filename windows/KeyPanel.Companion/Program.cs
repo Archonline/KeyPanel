@@ -542,8 +542,8 @@ internal static class Program
 
             var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
             var sessions = manager.GetSessions();
-            var session = manager.GetCurrentSession()
-                ?? sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            var session = sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                ?? manager.GetCurrentSession()
                 ?? sessions.FirstOrDefault();
             if (session is not null)
             {
@@ -572,8 +572,8 @@ internal static class Program
         {
             var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
             var sessions = manager.GetSessions();
-            var session = manager.GetCurrentSession()
-                ?? sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            var session = sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                ?? manager.GetCurrentSession()
                 ?? sessions.FirstOrDefault();
             if (session == null) return new { type = "media.state", title = "", artist = "", album = "", playbackStatus = "Stopped", source = "NO ACTIVE MEDIA SESSION" };
             var properties = await session.TryGetMediaPropertiesAsync();
@@ -831,10 +831,12 @@ static class Native {
         var name = parts[^1].ToUpperInvariant();
         ushort key = name switch { "ENTER" => 0x0D, "ESC" or "ESCAPE" => 0x1B, "SPACE" => 0x20, "TAB" => 0x09, "DELETE" or "DEL" => 0x2E, "HOME" => 0x24, "END" => 0x23, "UP" => 0x26, "DOWN" => 0x28, "LEFT" => 0x25, "RIGHT" => 0x27, "F1" => 0x70, "F2" => 0x71, "F3" => 0x72, "F4" => 0x73, "F5" => 0x74, "F6" => 0x75, "F7" => 0x76, "F8" => 0x77, "F9" => 0x78, "F10" => 0x79, "F11" => 0x7A, "F12" => 0x7B, _ when name.Length == 1 && char.IsAsciiLetterOrDigit(name[0]) => (ushort)char.ToUpperInvariant(name[0]), _ => 0 };
         if (key == 0) return false;
-        foreach (var mod in modifiers) KeyEvent(mod);
-        KeyEvent(key); KeyEvent(key, true);
-        foreach (var mod in modifiers.AsEnumerable().Reverse()) KeyEvent(mod, true);
-        return true;
+        var succeeded = true;
+        foreach (var mod in modifiers) succeeded = KeyEvent(mod) && succeeded;
+        succeeded = KeyEvent(key) && succeeded;
+        succeeded = KeyEvent(key, true) && succeeded;
+        foreach (var mod in modifiers.AsEnumerable().Reverse()) succeeded = KeyEvent(mod, true) && succeeded;
+        return succeeded;
     }
     public static bool Media(int vk) => KeyEvent((ushort)vk) && KeyEvent((ushort)vk, true);
     public static bool Move(int dx, int dy)
