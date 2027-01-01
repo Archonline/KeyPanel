@@ -36,6 +36,13 @@ assert.ok(cs.includes("private static bool StartWebAppServer()"), "Web App start
 assert.ok(js.includes('$("#dashboard-connection").textContent="Paired · Live telemetry (PIN-authenticated WS)"'), "Connection status must describe the actual non-TLS transport");
 
 assert.ok(js.includes('else if(msg.type==="error")'), "Web App must surface Companion errors");
+assert.ok(js.includes("const pendingCommands=new Map()"), "Phone Web App must track pending command acknowledgements");
+assert.ok(js.includes('data.type==="mouse.move"&&data.diagnostic===true'), "Mouse motion diagnostics must be throttled");
+assert.ok(js.includes("No Windows acknowledgement for"), "Missing Companion replies must be visible on the phone");
+assert.ok(cs.includes('var requestId = root.TryGetProperty("requestId"'), "Companion must read command correlation IDs");
+assert.ok(cs.includes('new { type = "ok", requestId }'), "Companion must echo command acknowledgements");
+assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
+
 assert.ok(js.includes("let scrollRemainder=0"), "High-resolution scroll input must be accumulated");
 assert.ok(js.includes("Math.trunc(scrollRemainder/120)*120"), "Windows wheel messages must use 120-unit increments");
 
