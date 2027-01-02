@@ -463,3 +463,8 @@ body.maximized .surface-macros{gap:10px}
 .install-app-button.install-ready{border-color:#5a91d5;background:linear-gradient(135deg,#1c4774,#25365f);box-shadow:0 0 0 2px #4e8ed522}
 .install-app-button:disabled{opacity:.65;cursor:default}
 @media(max-width:520px){.install-app-button{min-height:31px;padding:0 8px;font-size:10px}.top-actions{gap:5px}}
+
+
+/* Standby settings apply controls. */
+.standby-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.standby-actions .primary-button{flex:1 1 190px}.standby-actions .subtle-button{flex:0 1 auto}
+.standby-screen .standby-image,.standby-screen .standby-video{object-position:center center}
