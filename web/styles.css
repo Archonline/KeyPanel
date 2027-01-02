@@ -443,3 +443,15 @@ body.maximized .surface-macros{gap:10px}
 /* Use a dedicated image layer for uploaded stills/GIFs; media-only black base must not cover them. */
 .standby-screen .standby-image{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
 .standby-screen.mode-media .standby-image{display:block}
+
+
+/* User-configurable Control Deck and Installed Apps grids. */
+.grid-layout-control{display:inline-flex!important;align-items:center;gap:7px;margin:0!important;color:#9eacc4!important;font-size:10px!important;letter-spacing:.2px!important;white-space:nowrap}
+.grid-layout-control select{min-width:82px;border:1px solid #30415d;border-radius:9px;background:#152136;color:#eaf2ff;padding:8px 9px;font:inherit}
+#macro-grid,#apps-grid{grid-template-columns:repeat(var(--keypanel-grid-columns,3),minmax(0,1fr));grid-template-rows:repeat(var(--keypanel-grid-rows,1),minmax(0,auto));grid-auto-rows:minmax(0,auto)}
+#macro-grid .macro-card,#apps-grid .macro-card{min-width:0;min-height:clamp(76px,calc((100dvh - 210px)/max(1,var(--keypanel-grid-rows,3)),1),150px);padding:clamp(8px,1.6vw,17px)}
+#macro-grid .tile-icon,#apps-grid .tile-icon{width:clamp(27px,3.2vw,39px);height:clamp(27px,3.2vw,39px);font-size:clamp(15px,1.8vw,21px)}
+#macro-grid .macro-card b,#apps-grid .macro-card b{font-size:clamp(9px,1.05vw,13px);overflow-wrap:anywhere}
+#macro-grid .macro-card small,#apps-grid .macro-card small{font-size:clamp(7px,.8vw,10px);overflow-wrap:anywhere}
+@media(max-width:850px){.deck-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.grid-layout-control select{padding:7px 8px}.section-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.apps-grid .macro-card{min-height:clamp(72px,calc((100dvh - 190px)/max(1,var(--keypanel-grid-rows,3)),1),132px)}}
+@media(orientation:landscape) and (max-width:1200px) and (pointer:coarse){#macro-grid .macro-card,#apps-grid .macro-card{min-height:clamp(58px,calc((100dvh - 120px)/max(1,var(--keypanel-grid-rows,3)),1),112px);padding:7px}#macro-grid .macro-card b,#apps-grid .macro-card b{font-size:clamp(8px,1.2vw,11px)}#macro-grid .macro-card small,#apps-grid .macro-card small{font-size:clamp(7px,.9vw,9px)}}
