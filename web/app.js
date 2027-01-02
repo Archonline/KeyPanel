@@ -44,7 +44,7 @@
       {label:"Paste",icon:"📋",sub:"Ctrl+V",color:"cyan",action:"hotkey",command:"Ctrl+V"},
       {label:"Lock PC",icon:"♙",sub:"Secure desktop",color:"red",action:"pc.lock"}
     ],
-        "Drawing / Paint":[
+        "Drawing Tools":[
       {label:"Brush",icon:"🖌",sub:"B",color:"blue",action:"hotkey",command:"B"},
       {label:"Eraser",icon:"▱",sub:"E",color:"pink",action:"hotkey",command:"E"},
       {label:"New layer",icon:"▧",sub:"Ctrl+Shift+N",color:"violet",action:"hotkey",command:"Ctrl+Shift+N"},
@@ -72,7 +72,7 @@
   for(const [name,preset] of Object.entries(profilePresets)){
     if(!Array.isArray(profiles[name])||profiles[name].length===0)profiles[name]=preset.map(m=>({...m}));
   }
-  const namedProfiles=["Streaming","Coding","Video Editing","Drawing / Paint"];
+  const namedProfiles=["Streaming","Coding","Video Editing","Drawing Tools"];
   if(namedProfiles.every(name=>JSON.stringify(profiles[name])===JSON.stringify(profiles.Default))){
     for(const name of namedProfiles)profiles[name]=profilePresets[name].map(m=>({...m}));
   }
@@ -352,6 +352,11 @@
   function sortableId(node,index){return node.dataset.sortId||(node.id||node.dataset.action||node.dataset.key||node.dataset.media||node.textContent.trim().replace(/\\s+/g," ").slice(0,48))+"-"+index}
   function setArrangeMode(on){arrangeMode=on;document.body.classList.toggle("arrange-mode",on);const b=$("#arrange-global");if(b){b.classList.toggle("editing",on);b.setAttribute("aria-pressed",String(on));b.title=on?"Done arranging":"Arrange controls"};$(".macro-grid,.numpad,.player-controls,.monitor-grid,.browser-actions,.mouse-buttons,.mouse-page-controls,.volume-row").forEach(parent=>{[...parent.children].forEach((node,i)=>{node.dataset.sortId=sortableId(node,i);node.draggable=on;node.classList.toggle("arrange-item",on)});restoreOrder(parent)})}
   $("#arrange-global").addEventListener("click",()=>{setArrangeMode(!arrangeMode);notify(arrangeMode?"Control layout saved on this device.":"Drag controls to rearrange them. Tap Arrange again when finished.")});
+  let arrangePress=null,arrangeMoved=false,arrangeLongTimer=null;
+  document.addEventListener("pointerdown",e=>{if(!arrangeMode)return;const item=e.target.closest(".arrange-item");if(!item)return;arrangePress={item,x:e.clientX,y:e.clientY};arrangeMoved=false;arrangeLongTimer=setTimeout(()=>{if(!arrangePress)return;arrangeSource=item;item.classList.add("arrange-grabbed");navigator.vibrate?.(18)},360)});
+  document.addEventListener("pointermove",e=>{if(!arrangePress||!arrangeSource)return;if(Math.hypot(e.clientX-arrangePress.x,e.clientY-arrangePress.y)<5)return;arrangeMoved=true;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(".arrange-item");if(!target||target===arrangeSource||target.parentElement!==arrangeSource.parentElement)return;const rect=target.getBoundingClientRect();target.parentElement.insertBefore(arrangeSource,e.clientY<rect.top+rect.height/2?target:target.nextSibling)});
+  function finishArrangePointer(){if(arrangeLongTimer)clearTimeout(arrangeLongTimer);if(arrangeSource){const parent=arrangeSource.parentElement;localStorage.setItem(orderKey(parent),JSON.stringify([...parent.children].map((n,i)=>sortableId(n,i))));arrangeSource.classList.remove("arrange-grabbed");arrangeSource=null}arrangePress=null;arrangeMoved=false}
+  document.addEventListener("pointerup",finishArrangePointer);document.addEventListener("pointercancel",finishArrangePointer);
   document.addEventListener("dragstart",e=>{if(!arrangeMode)return;const item=e.target.closest(".arrange-item");if(!item)return;arrangeSource=item;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",item.dataset.sortId)});
   document.addEventListener("dragover",e=>{if(arrangeMode&&e.target.closest(".arrange-item"))e.preventDefault()});
   document.addEventListener("drop",e=>{if(!arrangeMode||!arrangeSource)return;const target=e.target.closest(".arrange-item"),parent=target?.parentElement;if(!target||!parent||parent!==arrangeSource.parentElement)return;e.preventDefault();const r=target.getBoundingClientRect();parent.insertBefore(arrangeSource,e.clientY<r.top+r.height/2?target:target.nextSibling);localStorage.setItem(orderKey(parent),JSON.stringify([...parent.children].map((n,i)=>sortableId(n,i))));arrangeSource=null});
