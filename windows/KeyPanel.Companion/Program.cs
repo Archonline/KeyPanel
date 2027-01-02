@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -84,12 +85,13 @@ internal static class Program
 
         _tray = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = CreateKeyPanelTrayIcon(),
             Text = "KeyPanel Companion — starting",
             ContextMenuStrip = menu,
             Visible = true
         };
-        _tray.DoubleClick += (_, _) => ShowPin();
+        // A single left click opens the Companion dashboard. Right-click keeps the context menu.
+        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowDashboard(); };
         Application.ApplicationExit += (_, _) => StopReceiver();
         AudioSpectrum.Start();
         // The Web App and command receiver are one service: never leave a
@@ -107,6 +109,41 @@ internal static class Program
         Application.Run();
     }
 
+
+    private static Icon CreateKeyPanelTrayIcon()
+    {
+        using var bitmap = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.Clear(Color.Transparent);
+            using var path = new GraphicsPath();
+            path.AddArc(2, 2, 28, 28, 180, 90);
+            path.AddArc(2, 2, 28, 28, 270, 90);
+            path.AddArc(2, 2, 28, 28, 0, 90);
+            path.AddArc(2, 2, 28, 28, 90, 90);
+            path.CloseFigure();
+            using var background = new LinearGradientBrush(new Rectangle(2, 2, 28, 28),
+                Color.FromArgb(105, 91, 255), Color.FromArgb(20, 174, 210), 45f);
+            graphics.FillPath(background, path);
+            using var inset = new Pen(Color.FromArgb(185, 255, 255, 255), 1.1f);
+            graphics.DrawPath(inset, path);
+
+            // Distinctive connected-key glyph, readable at notification-area size.
+            using var glyph = new Pen(Color.White, 3.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            graphics.DrawLine(glyph, 10, 9, 10, 23);
+            graphics.DrawLine(glyph, 10, 16, 21, 9);
+            graphics.DrawLine(glyph, 14, 14, 22, 23);
+            using var dot = new SolidBrush(Color.White);
+            graphics.FillEllipse(dot, 6.7f, 6.7f, 3.2f, 3.2f);
+        }
+        var handle = bitmap.GetHicon();
+        try { using var temporary = Icon.FromHandle(handle); return (Icon)temporary.Clone(); }
+        finally { DestroyIcon(handle); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
 
     private static Form? _dashboard;
     private static Label? _dashboardStatus;
@@ -636,7 +673,7 @@ internal static class Program
                         authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
                         await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
-                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-auto-pair-standby-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
+                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-tray-click-icon-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
