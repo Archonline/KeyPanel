@@ -110,3 +110,11 @@ assert.ok(css.includes("#view-numpad.active{display:flex;flex-direction:column;a
 assert.ok(css.includes("#view-mouse.active{display:flex;flex-direction:column;align-items:center}"), "Mousepad must be centered when opened");
 assert.ok(css.includes("#view-system{padding-bottom:10px}"), "System Monitor must retain scrollable space above the phone navigation");
 assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))"), "Landscape System Monitor summary must compact into four columns");
+
+assert.ok(html.includes('id="standby-image"'), "Standby must have a dedicated still-image/GIF layer");
+assert.ok(css.includes(".standby-screen.mode-media .standby-image{display:block}"), "Media-only standby must show still images and GIFs above its black base");
+assert.ok(js.includes('image.src=activeStandbyObjectUrl;image.style.display="block"'), "Selecting a still image or GIF must bind it to the visible standby image layer");
+assert.ok(js.includes("if(rememberedPin&&settings.host){connectionConfig="), "A remembered phone pairing must reconnect automatically when the Companion is available");
+assert.ok(cs.includes("LoadOrCreatePairingPin") && cs.includes("pairing.pin"), "Windows Companion must persist its pairing PIN across restarts");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-auto-pair-standby-1"'), "Web App build identifier must match the auto-pair update");
+assert.ok(cs.includes('buildId = "2027.01.02-auto-pair-standby-1"'), "Companion build identifier must match the auto-pair update");
