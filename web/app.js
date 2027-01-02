@@ -270,11 +270,8 @@
     $("#track-artist").textContent=artist||(title?"Unknown artist":"Start music on your PC to see track details here.");
     $("#track-album").textContent=album;
     $("#media-source").textContent=m.source||"WINDOWS MEDIA SESSION";
-    $("#album-art").classList.toggle("is-playing",playing);$("#visualizer-status").textContent=playing?"Capturing PC audio output":(title?"Playback paused":"Waiting for playback");
+    $("#visualizer-status").textContent=playing?"Capturing PC audio output":(title?"Playback paused":"Waiting for playback");
     const playButton=$(".player-controls .play");if(playButton)playButton.textContent=playing?"Ⅱ":"▶";
-    $("#album-art").classList.toggle("is-paused",!!title&&!playing);
-    const note=$("#album-art .album-note");
-    if(note)note.textContent=playing?"♫":(title?"Ⅱ":"♫");
   }
   let mediaPollTimer=null,visualizerPollTimer=null;
   const animationDbName="keypanel-animation-library";
