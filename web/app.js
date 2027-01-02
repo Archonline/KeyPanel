@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const WEB_BUILD_ID = "2027.01.02-standby-apply-fit-1";
+  const WEB_BUILD_ID = "2027.01.02-draw-audio-visuals-1";
   const $$ = (s) => [...document.querySelectorAll(s)];
   const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
@@ -44,6 +44,14 @@
       {label:"Paste",icon:"📋",sub:"Ctrl+V",color:"cyan",action:"hotkey",command:"Ctrl+V"},
       {label:"Lock PC",icon:"♙",sub:"Secure desktop",color:"red",action:"pc.lock"}
     ],
+    "Drawing / Paint":[
+      {label:"Adobe Photoshop",icon:"🖌️",sub:"Image editing",color:"blue",action:"app.launch",app:"photoshop"},
+      {label:"GIMP",icon:"🎨",sub:"Raster image editor",color:"violet",action:"app.launch",app:"gimp"},
+      {label:"Krita",icon:"✏️",sub:"Digital painting",color:"pink",action:"app.launch",app:"krita"},
+      {label:"Inkscape",icon:"✒️",sub:"Vector graphics",color:"cyan",action:"app.launch",app:"inkscape"},
+      {label:"Paint.NET",icon:"🖼️",sub:"Image editor",color:"green",action:"app.launch",app:"paintdotnet"},
+      {label:"Microsoft Paint",icon:"🎨",sub:"Quick drawing",color:"amber",action:"app.launch",app:"paint"}
+    ],
     "Video Editing":[
       {label:"Play / Pause",icon:"▶",sub:"Playback",color:"green",action:"media",media:"playPause"},
       {label:"Previous",icon:"◀◀",sub:"Previous track",color:"blue",action:"media",media:"previous"},
@@ -60,7 +68,7 @@
   for(const [name,preset] of Object.entries(profilePresets)){
     if(!Array.isArray(profiles[name])||profiles[name].length===0)profiles[name]=preset.map(m=>({...m}));
   }
-  const namedProfiles=["Streaming","Coding","Video Editing"];
+  const namedProfiles=["Streaming","Coding","Video Editing","Drawing / Paint"];
   if(namedProfiles.every(name=>JSON.stringify(profiles[name])===JSON.stringify(profiles.Default))){
     for(const name of namedProfiles)profiles[name]=profilePresets[name].map(m=>({...m}));
   }
@@ -194,7 +202,7 @@
       else if(msg.type==="auth.error"){authenticated=false;manualDisconnect=true;setConnected(false);stopKeepAlive();$("#modal-note").textContent="Pairing failed. Check the PIN and try again.";notify("Incorrect pairing PIN.");current.close()}
       else if(msg.type==="monitor")updateMonitor(msg);
       else if(msg.type==="media.state")updateMediaState(msg);
-      else if(msg.type==="media.visualizer")drawSpectrum(msg.bands||[]);
+      else if(msg.type==="media.visualizer"){drawSpectrum(msg.bands||[]);drawEqualizer(msg.bands||[]);}
       else if(msg.type==="app.list")renderApps(msg.apps||[]);
       else if(msg.type==="ok"||msg.type==="error")handleCommandReply(msg);
     };
@@ -294,22 +302,33 @@
   }
   function drawSpectrum(values){
     const canvas=$("#visualizer-canvas");if(!canvas)return;
-    const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
-    ctx.clearRect(0,0,w,h);
-    const bands=Array.from({length:32},(_,i)=>Math.max(0,Math.min(1,Number(values[i])||0)));
-    const mode=$("#visualizer-style").value,gap=mode==="mirror"?5:4,barWidth=(w-gap*31)/32;
-    ctx.fillStyle="#0b1424";ctx.fillRect(0,0,w,h);
-    for(let i=0;i<32;i++){
-      const level=bands[i],bar=Math.max(3,level*(h-18)),x=i*(barWidth+gap);
-      const gradient=ctx.createLinearGradient(0,h-bar,0,h);
-      gradient.addColorStop(0,"#8ceaff");gradient.addColorStop(.55,"#258fff");gradient.addColorStop(1,"#7657e8");
-      ctx.fillStyle=gradient;
-      if(mode==="mirror"){
-        ctx.fillRect(x,(h-bar)/2,barWidth,bar/2);
-        ctx.fillRect(x,h/2,barWidth,bar/2);
-      }else if(mode==="wave"){
-        ctx.beginPath();ctx.arc(x+barWidth/2,h/2,Math.max(2,level*26),0,Math.PI*2);ctx.fill();
-      }else ctx.fillRect(x,h-bar,barWidth,bar);
+    const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,bands=Array.from({length:32},(_,i)=>Math.max(0,Math.min(1,Number(values[i])||0))),mode=$("#visualizer-style").value;
+    ctx.clearRect(0,0,w,h);ctx.fillStyle="#07101e";ctx.fillRect(0,0,w,h);
+    const gradient=(x,y,height)=>{const g=ctx.createLinearGradient(x,y-height,x,y);g.addColorStop(0,"#a8f1ff");g.addColorStop(.48,"#258fff");g.addColorStop(1,"#8058ed");return g};
+    if(mode==="scope"||mode==="wave"){
+      ctx.beginPath();ctx.lineWidth=mode==="scope"?3:2;ctx.strokeStyle="#62caff";ctx.shadowColor="#258fff";ctx.shadowBlur=12;
+      for(let i=0;i<bands.length;i++){const x=i/(bands.length-1)*w,y=h/2-(bands[i]-.25)*h*.85;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();ctx.shadowBlur=0;
+      if(mode==="wave"){for(let i=0;i<bands.length;i++){const x=i/(bands.length-1)*w,y=h/2-(bands[i]-.25)*h*.85;ctx.fillStyle="#a5eaff";ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill()}}
+      return;
+    }
+    if(mode==="radial"){
+      const cx=w/2,cy=h/2,r=Math.min(w,h)*.17;ctx.strokeStyle="#2c527e";ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<bands.length;i++){const a=i/bands.length*Math.PI*2-Math.PI/2,len=10+bands[i]*Math.min(w,h)*.36,x1=cx+Math.cos(a)*r,y1=cy+Math.sin(a)*r,x2=cx+Math.cos(a)*(r+len),y2=cy+Math.sin(a)*(r+len);ctx.strokeStyle="#58caff";ctx.lineWidth=Math.max(3,w/360);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}return;
+    }
+    const gap=mode==="blocks"?5:4,bw=(w-gap*31)/32;
+    for(let i=0;i<32;i++){const level=bands[i],bar=Math.max(3,level*(h-18)),x=i*(bw+gap);ctx.fillStyle=gradient(x,h,bar);
+      if(mode==="mirror"){ctx.fillRect(x,(h-bar)/2,bw,bar/2);ctx.fillRect(x,h/2,bw,bar/2)}
+      else if(mode==="blocks"){const count=Math.max(1,Math.ceil(level*12)),bh=Math.max(4,(h-24)/12-3);for(let k=0;k<count;k++)ctx.fillRect(x,h-12-(k+1)*(bh+2),bw,bh)}
+      else if(mode==="columns"){const peak=Math.max(bar,4);ctx.fillRect(x,h-peak,bw,peak);ctx.fillStyle="#d2f7ff";ctx.fillRect(x,h-peak-3,bw,3)}
+      else ctx.fillRect(x,h-bar,bw,bar);
+    }
+  }
+  function drawEqualizer(values){
+    const canvas=$("#equalizer-canvas");if(!canvas)return;const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle="#07101e";ctx.fillRect(0,0,w,h);
+    const labels=["32","64","125","250","500","1k","2k","4k","8k","16k"],gap=12,bw=(w-gap*11)/10;
+    for(let i=0;i<10;i++){const start=Math.floor(i*32/10),end=Math.max(start+1,Math.floor((i+1)*32/10));const level=values.slice(start,end).reduce((a,v)=>a+(Number(v)||0),0)/(end-start);const x=gap+i*(bw+gap),segments=14,segGap=3,segH=(h-30-(segments-1)*segGap)/segments,on=Math.round(level*segments);
+      for(let k=0;k<segments;k++){const y=h-22-(k+1)*segH-k*segGap;ctx.fillStyle=k<on?(k>11?"#ff6b78":k>8?"#ffc36b":"#4dd7a6"):"#17283b";ctx.fillRect(x,y,bw,segH)}
+      ctx.fillStyle="#8da5c5";ctx.font="20px sans-serif";ctx.textAlign="center";ctx.fillText(labels[i],x+bw/2,h-5);
     }
   }
   function openSettings(){$("#settings-modal").classList.add("open")}
