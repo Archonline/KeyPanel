@@ -163,3 +163,5 @@ for(const mode of ["scope","radial","blocks","columns"])assert.ok(html.includes(
 assert.ok(html.includes('id="equalizer-canvas"')&&js.includes("function drawEqualizer"),"Live ten-band equalizer must replace the former spectrum position");
 
 assert.ok(!js.includes('#album-art'),"Media state updates must not reference the removed album-art box");
+
+assert.ok(!js.includes('#album-art'),"Visualizer selector must not reference removed album art");
