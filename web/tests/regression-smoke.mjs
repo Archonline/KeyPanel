@@ -125,3 +125,13 @@ assert.ok(js.includes('$("#standby-video").pause();$("#standby-video").removeAtt
 assert.ok(cs.includes("CreateKeyPanelTrayIcon()"), "Companion must use its custom KeyPanel tray icon");
 assert.ok(cs.includes("_tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowDashboard(); }"), "A left click on the tray icon must open the dashboard");
 assert.ok(!cs.includes("_tray.DoubleClick += (_, _) => ShowPin();"), "The old double-click PIN action must not override the left-click dashboard action");
+
+assert.ok(html.includes('id="deck-grid-layout"') && html.includes('id="apps-grid-layout"'), "Deck and Apps must have independent grid controls");
+assert.ok(html.includes('<option value="auto">Auto</option>') && html.includes('<option value="3x5">3 × 5</option>'), "Grid controls must include Auto and manual grid presets");
+assert.ok(js.includes('keypanel-grid-layouts'), "Grid choices must persist locally per section and orientation");
+assert.ok(js.includes('function autoGridLayout(kind,element)'), "Auto layout must calculate a responsive grid from available viewport space");
+assert.ok(js.includes('window.addEventListener("orientationchange"'), "Grid must recalculate when phone orientation changes");
+assert.ok(js.includes('new ResizeObserver'), "Grid must recalculate when the available container width changes");
+assert.ok(css.includes('repeat(var(--keypanel-grid-columns,3),minmax(0,1fr))'), "Grid columns must be controlled by the selected layout");
+assert.ok(css.includes('calc((100dvh - 120px)/max(1,var(--keypanel-grid-rows,3)),1)'), "Icon card sizing must adapt to the available landscape height");
+console.log("Responsive grid layout checks passed.");
