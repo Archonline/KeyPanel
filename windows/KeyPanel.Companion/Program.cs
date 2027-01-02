@@ -811,7 +811,7 @@ internal static class Program
         }
         catch
         {
-            var fallbackKey = action switch { "playPause" => 0xB3, "next" => 0xB0, "previous" => 0xB1, "volumeUp" => 0xAF, "volumeDown" => 0xAE, "mute" => 0xAD, _ => 0 };
+            var fallbackKey = action switch { "playPause" => 0xB3, "next" => 0xB0, "previous" => 0xB1, "volumeUp" => 0xAF, "volumeDown" => 0xAE, "mute" => 0xAD, "stop" => 0xB2, _ => 0 };
             return fallbackKey != 0 && Native.Media(fallbackKey);
         }
     }
