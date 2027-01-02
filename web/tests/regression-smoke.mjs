@@ -145,7 +145,7 @@ assert.ok(manifest.display==="standalone" && manifest.start_url, "PWA manifest m
 assert.ok(js.includes('beforeinstallprompt') && js.includes('promptEvent.prompt()'), "Install button must invoke Chrome's deferred install prompt when available");
 assert.ok(js.includes('navigator.serviceWorker.register("./sw.js"') && js.includes('const pwaHost=location.protocol==="https:"'), "Only the HTTPS web deployment should register the PWA service worker");
 assert.ok(sw.includes("keypanel-web-v10") && sw.includes("./icons/keypanel-512.png"), "Service worker cache must be versioned and include PWA icons");
-assert.ok(cs.includes('2027.01.02-pwa-install-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
+assert.ok(cs.includes('2027.01.02-standby-apply-fit-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
 console.log("Chrome PWA install checks passed.");
 
 assert.ok(js.includes("Chrome blocks insecure WebSockets from HTTPS pages") && js.includes("Authenticated WSS support is required"), "HTTPS-installed PWA must explain the current Companion transport limitation");
