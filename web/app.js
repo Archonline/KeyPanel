@@ -451,7 +451,7 @@
   }
   // Only the HTTPS-hosted web app registers a PWA worker. The Windows Companion and
   // Android WebView keep their own asset/version lifecycle and must not be intercepted.
-  const pwaHost=location.protocol==="https:" && !packagedAndroid;
+  const pwaHost=(location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1") && !packagedAndroid;
   if("serviceWorker" in navigator){
     if(pwaHost)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{});
     else navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});
