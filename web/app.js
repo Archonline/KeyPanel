@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const WEB_BUILD_ID = "2027.01.02-draw-audio-visuals-1";
+  const WEB_BUILD_ID = "2027.01.02-touchpad-arrange-1";
   const $$ = (s) => [...document.querySelectorAll(s)];
   const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
@@ -44,13 +44,17 @@
       {label:"Paste",icon:"📋",sub:"Ctrl+V",color:"cyan",action:"hotkey",command:"Ctrl+V"},
       {label:"Lock PC",icon:"♙",sub:"Secure desktop",color:"red",action:"pc.lock"}
     ],
-    "Drawing / Paint":[
-      {label:"Adobe Photoshop",icon:"🖌️",sub:"Image editing",color:"blue",action:"app.launch",app:"photoshop"},
-      {label:"GIMP",icon:"🎨",sub:"Raster image editor",color:"violet",action:"app.launch",app:"gimp"},
-      {label:"Krita",icon:"✏️",sub:"Digital painting",color:"pink",action:"app.launch",app:"krita"},
-      {label:"Inkscape",icon:"✒️",sub:"Vector graphics",color:"cyan",action:"app.launch",app:"inkscape"},
-      {label:"Paint.NET",icon:"🖼️",sub:"Image editor",color:"green",action:"app.launch",app:"paintdotnet"},
-      {label:"Microsoft Paint",icon:"🎨",sub:"Quick drawing",color:"amber",action:"app.launch",app:"paint"}
+        "Drawing / Paint":[
+      {label:"Brush",icon:"🖌",sub:"B",color:"blue",action:"hotkey",command:"B"},
+      {label:"Eraser",icon:"▱",sub:"E",color:"pink",action:"hotkey",command:"E"},
+      {label:"New layer",icon:"▧",sub:"Ctrl+Shift+N",color:"violet",action:"hotkey",command:"Ctrl+Shift+N"},
+      {label:"Move",icon:"✥",sub:"V",color:"cyan",action:"hotkey",command:"V"},
+      {label:"Select",icon:"⬚",sub:"M",color:"amber",action:"hotkey",command:"M"},
+      {label:"Lasso",icon:"◌",sub:"L",color:"violet",action:"hotkey",command:"L"},
+      {label:"Fill",icon:"▨",sub:"G",color:"green",action:"hotkey",command:"G"},
+      {label:"Undo",icon:"↶",sub:"Ctrl+Z",color:"blue",action:"hotkey",command:"Ctrl+Z"},
+      {label:"Redo",icon:"↷",sub:"Ctrl+Shift+Z",color:"cyan",action:"hotkey",command:"Ctrl+Shift+Z"},
+      {label:"Deselect",icon:"▢",sub:"Ctrl+D",color:"red",action:"hotkey",command:"Ctrl+D"}
     ],
     "Video Editing":[
       {label:"Play / Pause",icon:"▶",sub:"Playback",color:"green",action:"media",media:"playPause"},
@@ -342,6 +346,16 @@
     if(view==="system")requestMonitor();
     if(view==="media")startMediaPolling();else {if(mediaPollTimer){clearInterval(mediaPollTimer);mediaPollTimer=null}if(visualizerPollTimer){clearInterval(visualizerPollTimer);visualizerPollTimer=null}}
   }
+  let arrangeMode=false, arrangeSource=null, arrangePointer=null, arrangeTimer=null;
+  const orderKey=el=>"keypanel-order:"+([...el.classList].find(c=>c==="macro-grid"||c==="numpad"||c==="player-controls"||c==="monitor-grid"||c==="browser-actions")||el.id||el.className||"surface");
+  function restoreOrder(parent){const key=orderKey(parent),saved=readJSON(key,[]);if(!Array.isArray(saved)||!saved.length)return;const nodes=[...parent.children];const byId=new Map(nodes.map((node,i)=>[node.dataset.sortId||node.id||node.dataset.action+"-"+i,node]));saved.forEach(id=>{const node=byId.get(id);if(node)parent.append(node)})}
+  function sortableId(node,index){return node.dataset.sortId||(node.id||node.dataset.action||node.dataset.key||node.dataset.media||node.textContent.trim().replace(/\\s+/g," ").slice(0,48))+"-"+index}
+  function setArrangeMode(on){arrangeMode=on;document.body.classList.toggle("arrange-mode",on);const b=$("#arrange-global");if(b){b.classList.toggle("editing",on);b.setAttribute("aria-pressed",String(on));b.title=on?"Done arranging":"Arrange controls"};$(".macro-grid,.numpad,.player-controls,.monitor-grid,.browser-actions,.mouse-buttons,.mouse-page-controls,.volume-row").forEach(parent=>{[...parent.children].forEach((node,i)=>{node.dataset.sortId=sortableId(node,i);node.draggable=on;node.classList.toggle("arrange-item",on)});restoreOrder(parent)})}
+  $("#arrange-global").addEventListener("click",()=>{setArrangeMode(!arrangeMode);notify(arrangeMode?"Control layout saved on this device.":"Drag controls to rearrange them. Tap Arrange again when finished.")});
+  document.addEventListener("dragstart",e=>{if(!arrangeMode)return;const item=e.target.closest(".arrange-item");if(!item)return;arrangeSource=item;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",item.dataset.sortId)});
+  document.addEventListener("dragover",e=>{if(arrangeMode&&e.target.closest(".arrange-item"))e.preventDefault()});
+  document.addEventListener("drop",e=>{if(!arrangeMode||!arrangeSource)return;const target=e.target.closest(".arrange-item"),parent=target?.parentElement;if(!target||!parent||parent!==arrangeSource.parentElement)return;e.preventDefault();const r=target.getBoundingClientRect();parent.insertBefore(arrangeSource,e.clientY<r.top+r.height/2?target:target.nextSibling);localStorage.setItem(orderKey(parent),JSON.stringify([...parent.children].map((n,i)=>sortableId(n,i))));arrangeSource=null});
+  document.addEventListener("dragend",()=>{arrangeSource=null});
   document.addEventListener("click",e=>{const button=e.target.closest("[data-view]");if(button)showView(button.dataset.view)});
   $$("[data-browser-hotkey]").forEach(b=>b.addEventListener("click",()=>{send({type:"hotkey",combo:b.dataset.browserHotkey});logCommand("Browser shortcut: "+b.textContent.trim())}));
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
@@ -380,25 +394,27 @@
   function queueMouseMove(dx,dy){pendingMouseX+=dx;pendingMouseY+=dy;if(!mouseFlushQueued){mouseFlushQueued=true;requestAnimationFrame(flushMouseMove)}}
   function clearTrackpad(){lastPointer=null;pointerStart=null;pendingMouseX=0;pendingMouseY=0;mouseFlushQueued=false;fractionalMouseX=0;fractionalMouseY=0}
   pad.addEventListener("contextmenu",e=>e.preventDefault());
-  pad.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;fractionalMouseX=0;fractionalMouseY=0;try{pad.setPointerCapture(e.pointerId)}catch{}});
-  pad.addEventListener("pointermove",e=>{
-    if(!lastPointer||!pointerStart)return;e.preventDefault();
-    const samples=typeof e.getCoalescedEvents==="function"?e.getCoalescedEvents():[e];
-    for(const sample of (samples.length?samples:[e])){
-      const rawX=sample.clientX-lastPointer.x,rawY=sample.clientY-lastPointer.y;
-      if(Math.hypot(sample.clientX-pointerStart.x,sample.clientY-pointerStart.y)>6)pointerMoved=true;
-      lastPointer={x:sample.clientX,y:sample.clientY};
-      if(rawX||rawY){
-        const gain=mouseSensitivity*(1+Math.min(1.5,Math.hypot(rawX,rawY)/18)*0.35);
-        const totalX=fractionalMouseX+rawX*gain,totalY=fractionalMouseY+rawY*gain;
-        const dx=Math.trunc(totalX),dy=Math.trunc(totalY);
-        fractionalMouseX=totalX-dx;fractionalMouseY=totalY-dy;
-        if(dx||dy)queueMouseMove(dx,dy);
-      }
-    }
+  const activeTouches=new Map();let longPressTimer=null,longPressFired=false,pinchStartDistance=0,pinchLastDistance=0,pinchZoomRemainder=0;
+  const touchDistance=()=>{const pts=[...activeTouches.values()];return pts.length>=2?Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y):0};
+  function sendZoomWheel(direction){send({type:"mouse.scroll",delta:direction*120,control:true})}
+  function finishLongPress(){if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null}}
+  pad.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;e.preventDefault();activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activeTouches.size===1){pointerStart={x:e.clientX,y:e.clientY};lastPointer={x:e.clientX,y:e.clientY};pointerMoved=false;longPressFired=false;fractionalMouseX=0;fractionalMouseY=0;finishLongPress();longPressTimer=setTimeout(()=>{if(activeTouches.size===1&&!pointerMoved){longPressFired=true;send({type:"mouse.click",button:"right"});pad.classList.add("right-clicked")}},520)}
+    else if(activeTouches.size===2){finishLongPress();lastPointer=null;pinchStartDistance=touchDistance();pinchLastDistance=pinchStartDistance}
+    try{pad.setPointerCapture(e.pointerId)}catch{}
   });
-  pad.addEventListener("pointerup",e=>{if(pointerStart&&!pointerMoved)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove(true);clearTrackpad();try{if(pad.hasPointerCapture(e.pointerId))pad.releasePointerCapture(e.pointerId)}catch{}});
-  ["pointercancel","lostpointercapture"].forEach(ev=>pad.addEventListener(ev,clearTrackpad));
+  pad.addEventListener("pointermove",e=>{
+    if(!activeTouches.has(e.pointerId))return;e.preventDefault();activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activeTouches.size>=2){const distance=touchDistance();if(pinchLastDistance>0){pinchZoomRemainder+=distance-pinchLastDistance;while(Math.abs(pinchZoomRemainder)>=12){const dir=pinchZoomRemainder>0?1:-1;sendZoomWheel(dir);pinchZoomRemainder-=dir*12}}pinchLastDistance=distance;return}
+    if(!lastPointer||!pointerStart)return;
+    const samples=typeof e.getCoalescedEvents==="function"?e.getCoalescedEvents():[e];
+    for(const sample of (samples.length?samples:[e])){const rawX=sample.clientX-lastPointer.x,rawY=sample.clientY-lastPointer.y;if(Math.hypot(sample.clientX-pointerStart.x,sample.clientY-pointerStart.y)>7){pointerMoved=true;finishLongPress()}lastPointer={x:sample.clientX,y:sample.clientY};if(rawX||rawY){const gain=mouseSensitivity*(1+Math.min(1.5,Math.hypot(rawX,rawY)/18)*0.35);const totalX=fractionalMouseX+rawX*gain,totalY=fractionalMouseY+rawY*gain;const dx=Math.trunc(totalX),dy=Math.trunc(totalY);fractionalMouseX=totalX-dx;fractionalMouseY=totalY-dy;if(dx||dy)queueMouseMove(dx,dy)}}
+  });
+  function endTouch(e){finishLongPress();activeTouches.delete(e.pointerId);pad.classList.remove("right-clicked");if(activeTouches.size===0){if(pointerStart&&!pointerMoved&&!longPressFired)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove(true);clearTrackpad();pinchStartDistance=pinchLastDistance=pinchZoomRemainder=0}else if(activeTouches.size===1){const remaining=[...activeTouches.values()][0];lastPointer={...remaining};pointerStart={...remaining};pointerMoved=true}}
+  pad.addEventListener("pointerup",endTouch);pad.addEventListener("pointercancel",endTouch);pad.addEventListener("lostpointercapture",endTouch);
+  $("#zoom-in").addEventListener("click",()=>sendZoomWheel(1));$("#zoom-out").addEventListener("click",()=>sendZoomWheel(-1));$("#zoom-reset").addEventListener("click",()=>{send({type:"hotkey",combo:"Ctrl+0"})});
+
   const wheel=$("#scroll-wheel");
   // Windows expects wheel deltas in WHEEL_DELTA (120) units. Accumulate
   // high-resolution touchpad and drag input so sub-120 deltas still scroll.
