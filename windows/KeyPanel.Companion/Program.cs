@@ -33,7 +33,7 @@ internal static class Program
     private static string LoadOrCreatePairingPin()
     {
         var configured = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
-        if (!string.IsNullOrWhiteSpace(configured) && System.Text.RegularExpressions.Regex.IsMatch(configured.Trim(), @"^\\d{6}$"))
+        if (!string.IsNullOrWhiteSpace(configured) && System.Text.RegularExpressions.Regex.IsMatch(configured.Trim(), @"^\d{6}$"))
             return configured.Trim();
 
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyPanel");
@@ -44,7 +44,7 @@ internal static class Program
             if (File.Exists(path))
             {
                 var saved = File.ReadAllText(path).Trim();
-                if (System.Text.RegularExpressions.Regex.IsMatch(saved, @"^\\d{6}$")) return saved;
+                if (System.Text.RegularExpressions.Regex.IsMatch(saved, @"^\d{6}$")) return saved;
             }
             var generated = Random.Shared.Next(100000, 999999).ToString();
             File.WriteAllText(path, generated);
