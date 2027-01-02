@@ -1113,7 +1113,14 @@ static class Native {
         };
         return SendInput(2, inputs, Marshal.SizeOf<INPUT>()) == 2;
     }
-    public static bool Scroll(int delta, bool control = false)\n    {\n        if (!control) return Mouse(0x0800, delta);\n        if (!KeyEvent(0x11)) return false;\n        var sent = Mouse(0x0800, delta);\n        var released = KeyEvent(0x11, true);\n        return sent && released;\n    }
+    public static bool Scroll(int delta, bool control = false)
+    {
+        if (!control) return Mouse(0x0800, delta);
+        if (!KeyEvent(0x11)) return false;
+        var sent = Mouse(0x0800, delta);
+        var released = KeyEvent(0x11, true);
+        return sent && released;
+    }
 }
 
 internal static class AudioSpectrum
