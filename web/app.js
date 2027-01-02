@@ -323,12 +323,18 @@
     mediaPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.get"})},2000);
     visualizerPollTimer=setInterval(()=>{if(paired&&document.visibilityState==="visible")send({type:"media.visualizer.get"})},120);
   }
+  function resizeVisualizerCanvas(){const canvas=$("#visualizer-canvas");if(!canvas)return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const dpr=Math.min(3,Math.max(1,window.devicePixelRatio||1));const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}}
   function drawSpectrum(values){
-    const canvas=$("#visualizer-canvas");if(!canvas)return;
+    lastVisualizerValues=Array.isArray(values)?values:[];
+    const canvas=$("#visualizer-canvas");if(!canvas)return;resizeVisualizerCanvas();
     const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,bands=Array.from({length:32},(_,i)=>Math.max(0,Math.min(1,Number(values[i])||0))),mode=$("#visualizer-style").value;
     ctx.clearRect(0,0,w,h);ctx.fillStyle="#07101e";ctx.fillRect(0,0,w,h);
     if(mode==="pomodoro"){drawPomodoro(ctx,w,h);return;}
     const gradient=(x,y,height)=>{const g=ctx.createLinearGradient(x,y-height,x,y);g.addColorStop(0,"#a8f1ff");g.addColorStop(.48,"#258fff");g.addColorStop(1,"#8058ed");return g};
+    const t=Date.now()/1000;
+    if(mode==="particles"){for(let i=0;i<110;i++){const x=((i*97.31+t*(12+(i%7)*4))%(w+40))-20,y=(i*53.7+Math.sin(t*.7+i)*h*.12)%h,r=1+(i%4)*.65;ctx.beginPath();ctx.arc(x,y,r+bands[i%32]*9,0,Math.PI*2);ctx.fillStyle=i%3===0?"#b5f5ff":"#529dff";ctx.globalAlpha=.22+bands[i%32]*.7;ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle;ctx.fill()}ctx.globalAlpha=1;ctx.shadowBlur=0;return}
+    if(mode==="plasma"){const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,"#07152c");g.addColorStop(.25,"#123c67");g.addColorStop(.5,"#44236f");g.addColorStop(.75,"#075b65");g.addColorStop(1,"#07152c");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation="screen";for(let i=0;i<7;i++){const x=w*(.5+.38*Math.sin(t*.32+i*1.7)),y=h*(.5+.42*Math.cos(t*.27+i*2.1)),r=Math.min(w,h)*(.12+bands[i*4]*.23);const glow=ctx.createRadialGradient(x,y,0,x,y,r);glow.addColorStop(0,"#6beaff55");glow.addColorStop(1,"#6beaff00");ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,r*2,r*2)}ctx.globalCompositeOperation="source-over";return}
+    if(mode==="tunnel"){const cx=w/2,cy=h/2;for(let i=0;i<24;i++){const z=((i/24+t*.22)%1),r=(1-z)*Math.min(w,h)*.72+8;ctx.beginPath();ctx.ellipse(cx,cy,r,r*.58,0,0,Math.PI*2);ctx.strokeStyle=i%2?"#397dff":"#68e8ff";ctx.globalAlpha=.12+(.6-z)*.6;ctx.lineWidth=2+bands[i%32]*5;ctx.stroke()}ctx.globalAlpha=1;return}
     if(mode==="scope"||mode==="wave"){
       ctx.beginPath();ctx.lineWidth=mode==="scope"?3:2;ctx.strokeStyle="#62caff";ctx.shadowColor="#258fff";ctx.shadowBlur=12;
       for(let i=0;i<bands.length;i++){const x=i/(bands.length-1)*w,y=h/2-(bands[i]-.25)*h*.85;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();ctx.shadowBlur=0;
@@ -355,7 +361,7 @@
   $("#pomodoro-duration").addEventListener("change",()=>{stopPomodoro();pomodoroRemaining=Number($("#pomodoro-duration").value)||1500;updatePomodoro()});
   $("#pomodoro-start").addEventListener("click",()=>{if(pomodoroRunning){stopPomodoro();$("#pomodoro-start").textContent="Resume"}else startPomodoro()});
   $("#pomodoro-reset").addEventListener("click",()=>{stopPomodoro();pomodoroRemaining=Number($("#pomodoro-duration").value)||1500;$("#pomodoro-start").textContent="Start";updatePomodoro()});
-  function visualizerFullscreen(on){const panel=$("#media-panel")||$(".media-panel");document.body.classList.toggle("visualizer-fullscreen",on);$("#visualizer-expand").setAttribute("aria-pressed",String(on));$("#visualizer-expand").textContent=on?"⤢ Exit full screen":"⛶ Full screen";if(on){panel?.requestFullscreen?.().catch(()=>{});resetIdle()}else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
+  window.addEventListener("resize",()=>{resizeVisualizerCanvas();drawSpectrum(lastVisualizerValues||[])});\n  let lastVisualizerValues=[];\n  function visualizerFullscreen(on){const panel=$("#media-panel")||$(".media-panel");document.body.classList.toggle("visualizer-fullscreen",on);$("#visualizer-expand").setAttribute("aria-pressed",String(on));$("#visualizer-expand").textContent=on?"⤢ Exit full screen":"⛶ Full screen";if(on){panel?.requestFullscreen?.().catch(()=>{});resetIdle()}else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
   $("#visualizer-expand").addEventListener("click",()=>visualizerFullscreen(!document.body.classList.contains("visualizer-fullscreen")));
   document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement){document.body.classList.remove("visualizer-fullscreen");$("#visualizer-expand").setAttribute("aria-pressed","false");$("#visualizer-expand").textContent="⛶ Full screen"}});
   function drawEqualizer(values){
@@ -494,7 +500,7 @@
     else if(!active&&document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
   }
   $("#maximize-toggle").addEventListener("click",()=>toggleWorkspace(!document.body.classList.contains("maximized")));
-  document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&document.body.classList.contains("maximized"))setMaximized(false)});
+  document.addEventListener("fullscreenchange",()=>{resizeVisualizerCanvas();drawSpectrum(lastVisualizerValues||[]);if(!document.fullscreenElement&&document.body.classList.contains("maximized"))setMaximized(false)});
   $("#apps-edit").addEventListener("click",()=>{appsEditMode=!appsEditMode;$("#apps-edit").textContent=appsEditMode?"✓ Done arranging":"✣ Arrange / Edit";renderApps(currentApps)});
   $("#app-edit-save").addEventListener("click",()=>{const id=$("#app-edit-modal").dataset.appId;appEdits[id]={name:$("#app-edit-name").value.trim(),icon:$("#app-edit-icon").value.trim()||"▣"};localStorage.setItem("keypanel-app-edits",JSON.stringify(appEdits));$("#app-edit-modal").classList.remove("open");renderApps(currentApps)});
   $("#app-edit-close").addEventListener("click",()=>$("#app-edit-modal").classList.remove("open"));
