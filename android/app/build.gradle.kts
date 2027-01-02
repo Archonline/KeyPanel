@@ -1,9 +1,11 @@
+import org.gradle.api.tasks.Sync
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-val syncKeyPanelWebAssets by tasks.registering(Copy::class) {
+val syncKeyPanelWebAssets by tasks.registering(Sync::class) {
     from(rootProject.file("web"))
     into(layout.projectDirectory.dir("src/main/assets/keypanel"))
     exclude(".git/**", "node_modules/**")
