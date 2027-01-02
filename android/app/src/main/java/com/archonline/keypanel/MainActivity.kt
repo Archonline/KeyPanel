@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
                     putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                        "image/gif", "image/webp", "image/png", "image/jpeg",
+                        "image/gif", "image/webp", "image/png", "image/jpeg", "video/mp4",
                         "text/plain", "application/zip"
                     ))
                     putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
