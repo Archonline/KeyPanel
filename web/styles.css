@@ -468,3 +468,16 @@ body.maximized .surface-macros{gap:10px}
 /* Standby settings apply controls. */
 .standby-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.standby-actions .primary-button{flex:1 1 190px}.standby-actions .subtle-button{flex:0 1 auto}
 .standby-screen .standby-image,.standby-screen .standby-video{object-position:center center}
+
+/* Media center: spectrum above track metadata and a separate live ten-band equalizer below. */
+.media-panel{display:flex;flex-direction:column;align-items:stretch;gap:13px;text-align:center}
+.visualizer-top{display:block;width:100%;height:clamp(105px,20vw,180px);border:1px solid #243b59;border-radius:13px;background:#07101e;box-shadow:inset 0 0 24px #07101e}
+.track-info{width:100%}
+.equalizer-heading{display:flex;justify-content:space-between;align-items:center;color:#d6e8ff;font-size:11px;margin-top:3px}
+.equalizer-heading span{font-size:9px;color:#788eae}
+.equalizer-canvas{display:block;width:100%;height:clamp(95px,15vw,150px);border:1px solid #243b59;border-radius:12px;background:#07101e}
+.visualizer-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:3px}
+.visualizer-toolbar label{font-size:10px;color:#a8bbd5}
+.visualizer-toolbar select{border:1px solid #30415d;border-radius:9px;background:#152136;color:#eaf2ff;padding:8px 10px;font-size:10px}
+.visualizer-toolbar span{font-size:9px;color:#7188a7}
+@media(orientation:landscape) and (max-height:600px) and (pointer:coarse){.media-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;text-align:left}.visualizer-top,.equalizer-heading,.equalizer-canvas,.visualizer-toolbar,.volume-row{grid-column:1/-1}.visualizer-top{height:78px}.track-info{grid-column:1/-1}.player-controls{grid-column:1/-1;margin:2px auto}.equalizer-canvas{height:78px}.visualizer-toolbar{justify-content:flex-start}}
