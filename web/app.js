@@ -288,8 +288,8 @@
   $("#animation-upload").addEventListener("change",async e=>{const file=e.target.files?.[0];e.target.value="";await uploadStandbyFile(file)});
   $("#standby-file").addEventListener("change",async e=>{const file=e.target.files?.[0];e.target.value="";await uploadStandbyFile(file)});
   renderAnimationLibrary();restoreCachedStandbySelection().catch(()=>{});updateStandbyStudioPreview();
-  $("#visualizer-style").addEventListener("change",e=>{const art=$("#album-art"),mode=e.target.value;art.dataset.visualizer=mode;["mirror","pulse","wave"].forEach(x=>art.classList.toggle("visualizer-"+x,mode===x));localStorage.setItem("keypanel-visualizer-style",mode)});
-  const savedVisualizer=localStorage.getItem("keypanel-visualizer-style")||"winamp";$("#visualizer-style").value=savedVisualizer;$("#visualizer-style").dispatchEvent(new Event("change"));
+  $("#visualizer-style").addEventListener("change",e=>{localStorage.setItem("keypanel-visualizer-style",e.target.value)});
+  const savedVisualizer=localStorage.getItem("keypanel-visualizer-style")||"winamp";$("#visualizer-style").value=[...$("#visualizer-style").options].some(o=>o.value===savedVisualizer)?savedVisualizer:"winamp";$("#visualizer-style").dispatchEvent(new Event("change"));
   function startMediaPolling(){
     if(mediaPollTimer)clearInterval(mediaPollTimer);
     if(visualizerPollTimer)clearInterval(visualizerPollTimer);
