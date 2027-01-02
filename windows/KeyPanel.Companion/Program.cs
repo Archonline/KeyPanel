@@ -741,7 +741,7 @@ internal static class Program
                     }
                     else if (type == "mouse.scroll")
                     {
-                        if (!Native.Scroll(root.GetProperty("delta").GetInt32())) { await Send(socket, new { type = "error", requestId, message = "Windows rejected the scroll input. Win32 error " + Marshal.GetLastWin32Error() + "; Companion session " + Process.GetCurrentProcess().SessionId + "." }); continue; }
+                        if (!Native.Scroll(root.GetProperty("delta").GetInt32(), root.TryGetProperty("control", out var control) && control.ValueKind == JsonValueKind.True)) { await Send(socket, new { type = "error", requestId, message = "Windows rejected the scroll input. Win32 error " + Marshal.GetLastWin32Error() + "; Companion session " + Process.GetCurrentProcess().SessionId + "." }); continue; }
                         await Send(socket, new { type = "ok", requestId });
                     }
                     else if (type == "media.get")
@@ -1113,7 +1113,7 @@ static class Native {
         };
         return SendInput(2, inputs, Marshal.SizeOf<INPUT>()) == 2;
     }
-    public static bool Scroll(int delta) => Mouse(0x0800, delta);
+    public static bool Scroll(int delta, bool control = false)\n    {\n        if (!control) return Mouse(0x0800, delta);\n        if (!KeyEvent(0x11)) return false;\n        var sent = Mouse(0x0800, delta);\n        var released = KeyEvent(0x11, true);\n        return sent && released;\n    }
 }
 
 internal static class AudioSpectrum
