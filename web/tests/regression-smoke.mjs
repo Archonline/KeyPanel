@@ -133,5 +133,5 @@ assert.ok(js.includes('function autoGridLayout(kind,element)'), "Auto layout mus
 assert.ok(js.includes('window.addEventListener("orientationchange"'), "Grid must recalculate when phone orientation changes");
 assert.ok(js.includes('new ResizeObserver'), "Grid must recalculate when the available container width changes");
 assert.ok(css.includes('repeat(var(--keypanel-grid-columns,3),minmax(0,1fr))'), "Grid columns must be controlled by the selected layout");
-assert.ok(css.includes('calc((100dvh - 120px)/max(1,var(--keypanel-grid-rows,3)),1)'), "Icon card sizing must adapt to the available landscape height");
+assert.ok(css.includes('calc((100dvh - 120px) / max(1, var(--keypanel-grid-rows, 3)))'), "Icon card sizing must adapt to the available landscape height");
 console.log("Responsive grid layout checks passed.");
