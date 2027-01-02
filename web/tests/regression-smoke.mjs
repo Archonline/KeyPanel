@@ -194,3 +194,8 @@ assert.ok(js.includes("if(mediaIsPlaying){resetIdle();return}"),"Active music pl
 assert.ok(html.includes('id="media-panel"'), "Media Center playback panel must have its stable container ID");
 assert.ok((cs.match(/var session = manager\.GetCurrentSession\(\)/g)||[]).length===2, "Media commands and metadata must prioritize Windows current media session, including background or paused sessions");
 assert.ok(cs.includes("return Native.Media(fallbackKey)"), "Media controls must retain system-wide multimedia-key fallback when a player does not expose GSMTC controls");
+
+assert.ok(js.includes('mode==="media"&&image.src?"block":"none"'), "Uploaded stills must be hidden whenever a built-in standby scene is selected");
+assert.ok(js.includes('mode==="media"&&video.src?"block":"none"'), "Uploaded videos must be hidden whenever a built-in standby scene is selected");
+assert.ok(js.includes('(localStorage.getItem("keypanel-standby-mode")||"clock")==="media")await applyLibraryAnimation'), "Syncing the shared library must not override a selected built-in standby scene");
+assert.ok(js.includes('id&&(localStorage.getItem("keypanel-standby-mode")||"clock")==="media"'), "Cached uploaded media must only restore when media-only standby is selected");
