@@ -183,3 +183,10 @@ assert.ok(html.includes('id="macro-size"') && html.includes('value="large"') && 
 assert.ok(js.includes("function moveSurfaceMacro(target,from,to)") && js.includes("mouseMacrosEditMode"),"Mousepad macro icons must be reorderable and editable");
 assert.ok(js.includes('size-"+(m.size||"normal")') && js.includes('$("#macro-size").value=m.size||"normal"'),"Mousepad macro tile sizes must persist and restore");
 assert.ok(css.includes(".surface-macro.size-large") && css.includes(".surface-macro.size-xl"),"Mousepad macro icons must support larger tile and icon sizes");
+
+assert.ok(html.includes('value="pomodoro"') && html.includes('id="pomodoro-start"'),"Media Center must offer a Pomodoro visualization with timer controls");
+assert.ok(js.includes("function drawPomodoro") && js.includes("function startPomodoro"),"Pomodoro must render a timer visualization and support countdown");
+assert.ok(js.includes('send({type:"media",action:"stop"})'),"Pomodoro completion must send a stop command to Windows media");
+assert.ok(cs.includes('"stop" => 0xB2') && cs.includes('await session.TryStopAsync()'),"Windows Companion must support an explicit media stop action");
+assert.ok(html.includes('id="visualizer-expand"') && css.includes("body.visualizer-fullscreen #visualizer-canvas"),"Media visualization must expand to full-screen phone view");
+assert.ok(js.includes("if(mediaIsPlaying){resetIdle();return}"),"Active music playback must suppress standby while visualization is available");
