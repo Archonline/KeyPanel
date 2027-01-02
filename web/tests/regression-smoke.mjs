@@ -161,3 +161,5 @@ assert.ok(html.indexOf('id="visualizer-canvas"')<html.indexOf('id="track-title"'
 assert.ok(!html.includes('id="album-art"'),"Old album icon box must be removed");
 for(const mode of ["scope","radial","blocks","columns"])assert.ok(html.includes('value="'+mode+'"'),"Additional Winamp-style visualizer "+mode+" must be selectable");
 assert.ok(html.includes('id="equalizer-canvas"')&&js.includes("function drawEqualizer"),"Live ten-band equalizer must replace the former spectrum position");
+
+assert.ok(!js.includes('#album-art'),"Media state updates must not reference the removed album-art box");
