@@ -118,3 +118,6 @@ assert.ok(js.includes("if(rememberedPin&&settings.host){connectionConfig="), "A 
 assert.ok(cs.includes("LoadOrCreatePairingPin") && cs.includes("pairing.pin"), "Windows Companion must persist its pairing PIN across restarts");
 assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-auto-pair-standby-1"'), "Web App build identifier must match the auto-pair update");
 assert.ok(cs.includes('buildId = "2027.01.02-auto-pair-standby-1"'), "Companion build identifier must match the auto-pair update");
+
+assert.ok(js.includes('$("#standby-image").removeAttribute("src");$("#standby-image").style.display="none"'), "Removing the selected standby item must clear its image layer");
+assert.ok(js.includes('$("#standby-video").pause();$("#standby-video").removeAttribute("src")'), "Removing the selected standby item must stop and clear video playback");
