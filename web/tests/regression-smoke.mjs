@@ -174,6 +174,11 @@ assert.ok(!html.includes('id="zoom-in"') && !html.includes('id="zoom-out"') && !
 assert.ok(js.includes('command:"Ctrl+Shift+N"') && js.includes('label:"Brush"'), "Drawing profile must contain tool shortcuts rather than app launchers");
 assert.ok(js.includes("arrangeLongTimer=setTimeout"), "Touch users must be able to long-press and drag controls to rearrange them");
 assert.ok(html.includes('id="deck-icons-only"') && html.includes('id="apps-icons-only"'),"Deck and Apps must each offer an Icons only display option");
+assert.ok(html.includes('id="apps-search"') && js.includes('$("#apps-search").addEventListener("input"'),"Apps must provide live search filtering");
+assert.ok(html.includes('id="app-profile-select"') && html.includes('id="app-profile-create"') && html.includes('id="app-profile-app-list"'),"Apps must support user-defined app profiles with selectable app visibility");
+assert.ok(js.includes('keypanel-app-profiles') && js.includes('function saveAppProfile()') && js.includes('const allowed=Array.isArray(appProfiles[activeAppProfile])'),"Custom app profile selections must persist and filter visible apps");
+assert.ok(js.includes('$(".macro-grid,.numpad,.player-controls,.monitor-grid,.browser-actions,.mouse-buttons,.mouse-page-controls,.volume-row").forEach'),"Global Arrange must use querySelectorAll for multiple control surfaces");
+assert.ok(js.includes('$("[data-view]").forEach(button=>button.addEventListener("click"'),"Every section navigation control must receive a direct click handler");
 assert.ok(js.includes('keypanel-icons-only') && js.includes('function applyIconOnly(kind)'),"Icons-only display preferences must persist independently for Deck and Apps");
 assert.ok(js.includes('function applicationIcon(name)') && js.includes('/firefox|mozilla/') && js.includes('/command prompt|cmd[.]exe|^cmd$/'),"Installed apps must receive recognizable application-specific icons");
 assert.ok(js.includes('applicationIcon(m.app||m.label)'),"Control Space app-launch tiles must use application-specific icons");
