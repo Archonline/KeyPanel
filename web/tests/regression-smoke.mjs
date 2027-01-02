@@ -156,7 +156,6 @@ assert.ok(js.includes("function applyStandbyFit()") && js.includes("style.object
 assert.ok(js.includes('localStorage.setItem("keypanel-standby-fit",fit)') && js.includes('$("#standby-apply").addEventListener("click"'), "Standby settings must be committed explicitly by Apply");
 
 assert.ok(html.includes('<option>Drawing Tools</option>'),"Drawing/Paint profile must be selectable");
-for(const app of ["photoshop","gimp","krita","inkscape","paintdotnet"])assert.ok(js.includes('app:"'+app+'"'),"Drawing profile must include "+app);
 assert.ok(html.indexOf('id="visualizer-canvas"')<html.indexOf('id="track-title"'),"Live spectrum must appear above track title");
 assert.ok(!html.includes('id="album-art"'),"Old album icon box must be removed");
 for(const mode of ["scope","radial","blocks","columns"])assert.ok(html.includes('value="'+mode+'"'),"Additional Winamp-style visualizer "+mode+" must be selectable");
@@ -165,4 +164,11 @@ assert.ok(html.includes('id="equalizer-canvas"')&&js.includes("function drawEqua
 assert.ok(!js.includes('#album-art'),"Media state updates must not reference the removed album-art box");
 
 assert.ok(!js.includes('#album-art'),"Visualizer selector must not reference removed album art");
-\nassert.ok(html.includes("id=\\\"arrange-global\\\""), "Global arrange mode must be available");\nassert.ok(js.includes("keypanel-order:"), "Control order must persist per surface");\nassert.ok(js.includes("setArrangeMode(!arrangeMode)"), "Arrange mode must toggle");\nassert.ok(js.includes("longPressTimer=setTimeout"), "Touchpad long press must trigger right click");\nassert.ok(js.includes("touchDistance()") && js.includes("sendZoomWheel(dir)"), "Touchpad pinch must send zoom gestures");\nassert.ok(html.includes("id=\\\"zoom-in\\\"") && html.includes("id=\\\"zoom-out\\\""), "Touchpad must include zoom controls");\nassert.ok(js.includes("command:\\"Ctrl+Shift+N\\"") && js.includes("label:\\"Brush\\"), "Drawing profile must contain tool shortcuts rather than app launchers");\n\nassert.ok(js.includes("arrangeLongTimer=setTimeout"), "Touch users must be able to long-press and drag controls to rearrange them");\n
+assert.ok(html.includes('id="arrange-global"'), "Global arrange mode must be available");
+assert.ok(js.includes("keypanel-order:"), "Control order must persist per surface");
+assert.ok(js.includes("setArrangeMode(!arrangeMode)"), "Arrange mode must toggle");
+assert.ok(js.includes("longPressTimer=setTimeout"), "Touchpad long press must trigger right click");
+assert.ok(js.includes("touchDistance()") && js.includes("sendZoomWheel(dir)"), "Touchpad pinch must send zoom gestures");
+assert.ok(html.includes('id="zoom-in"') && html.includes('id="zoom-out"'), "Touchpad must include zoom controls");
+assert.ok(js.includes('command:"Ctrl+Shift+N"') && js.includes('label:"Brush"'), "Drawing profile must contain tool shortcuts rather than app launchers");
+assert.ok(js.includes("arrangeLongTimer=setTimeout"), "Touch users must be able to long-press and drag controls to rearrange them");
