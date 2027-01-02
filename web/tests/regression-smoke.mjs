@@ -167,6 +167,7 @@ assert.ok(!js.includes('#album-art'),"Visualizer selector must not reference rem
 assert.ok(html.includes('id="arrange-global"'), "Global arrange mode must be available");
 assert.ok(js.includes("keypanel-order:"), "Control order must persist per surface");
 assert.ok(js.includes("setArrangeMode(!arrangeMode)"), "Arrange mode must toggle");
+assert.ok(js.includes('$(".macro-grid,.numpad,.player-controls,.monitor-grid,.browser-actions,.mouse-buttons,.mouse-page-controls,.volume-row").forEach'), "Global Arrange must iterate all supported control surfaces rather than a single querySelector result");
 assert.ok(js.includes("longPressTimer=setTimeout"), "Touchpad long press must trigger right click");
 assert.ok(js.includes("touchDistance()") && js.includes("sendZoomWheel(dir)"), "Touchpad pinch must send zoom gestures");
 assert.ok(!html.includes('id="zoom-in"') && !html.includes('id="zoom-out"') && !html.includes("touchpad-gestures"), "Remove the zoom button strip from Mouse UI");
