@@ -175,6 +175,12 @@
   }
   function openSocket(isRetry=false){
     if(!connectionConfig)return;
+    // An HTTPS-installed PWA cannot open this Companion's current insecure ws:// endpoint.
+    // Fail clearly instead of entering a silent reconnect loop; remove this guard with WSS support.
+    if(location.protocol==="https:" && !packagedAndroid){
+      $("#modal-note").textContent="KeyPanel is installed from HTTPS, but this Windows Companion currently uses ws://. Chrome blocks insecure WebSockets from HTTPS pages. Authenticated WSS support is required before this installed copy can control your PC.";
+      return;
+    }
     if(socket&&socket.readyState!==WebSocket.CLOSED&&socket.readyState!==WebSocket.CLOSING){try{socket.close()}catch{}}
     const {host,pin,port}=connectionConfig;
     authenticated=false;setConnected(false);
