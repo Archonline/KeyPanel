@@ -49,12 +49,12 @@ assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk,
 
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-draw-audio-visuals-1"'), "Web App must identify its deployed build");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-touchpad-arrange-1"'), "Web App must identify its deployed build");
 assert.ok(js.includes('$$("[data-browser-hotkey]").forEach'), "Browser hotkey initialization must use the all-matches selector");
 assert.ok(!/(?<!\$)\$\("\[data-browser-hotkey\]"\)\.forEach/.test(js), "Single-element querySelector must not be used as an array forEach");
 assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
 
-assert.ok(cs.includes('buildId = "2027.01.02-draw-audio-visuals-1"'), "Companion must identify its deployed build");
+assert.ok(cs.includes('buildId = "2027.01.02-touchpad-arrange-1"'), "Companion must identify its deployed build");
 assert.ok(cs.includes('new { type = "ok", requestId, message = "Launching app" }'), "App launch acknowledgement must be correlated");
 
 
@@ -118,8 +118,8 @@ assert.ok(css.includes(".standby-screen.mode-media .standby-image{display:block}
 assert.ok(js.includes('image.src=activeStandbyObjectUrl;image.style.display="block"'), "Selecting a still image or GIF must bind it to the visible standby image layer");
 assert.ok(js.includes("if(rememberedPin&&settings.host){connectionConfig="), "A remembered phone pairing must reconnect automatically when the Companion is available");
 assert.ok(cs.includes("LoadOrCreatePairingPin") && cs.includes("pairing.pin"), "Windows Companion must persist its pairing PIN across restarts");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-draw-audio-visuals-1"'), "Web App build identifier must match the auto-pair update");
-assert.ok(cs.includes('buildId = "2027.01.02-draw-audio-visuals-1"'), "Companion build identifier must match the auto-pair update");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-touchpad-arrange-1"'), "Web App build identifier must match the auto-pair update");
+assert.ok(cs.includes('buildId = "2027.01.02-touchpad-arrange-1"'), "Companion build identifier must match the auto-pair update");
 
 assert.ok(js.includes('$("#standby-image").removeAttribute("src");$("#standby-image").style.display="none"'), "Removing the selected standby item must clear its image layer");
 assert.ok(js.includes('$("#standby-video").pause();$("#standby-video").removeAttribute("src")'), "Removing the selected standby item must stop and clear video playback");
@@ -145,7 +145,7 @@ assert.ok(manifest.display==="standalone" && manifest.start_url, "PWA manifest m
 assert.ok(js.includes('beforeinstallprompt') && js.includes('promptEvent.prompt()'), "Install button must invoke Chrome's deferred install prompt when available");
 assert.ok(js.includes('navigator.serviceWorker.register("./sw.js"') && js.includes('const pwaHost=location.protocol==="https:"'), "Only the HTTPS web deployment should register the PWA service worker");
 assert.ok(sw.includes("keypanel-web-v10") && sw.includes("./icons/keypanel-512.png"), "Service worker cache must be versioned and include PWA icons");
-assert.ok(cs.includes('2027.01.02-draw-audio-visuals-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
+assert.ok(cs.includes('2027.01.02-touchpad-arrange-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
 console.log("Chrome PWA install checks passed.");
 
 assert.ok(js.includes("Chrome blocks insecure WebSockets from HTTPS pages") && js.includes("Authenticated WSS support is required"), "HTTPS-installed PWA must explain the current Companion transport limitation");
@@ -165,3 +165,4 @@ assert.ok(html.includes('id="equalizer-canvas"')&&js.includes("function drawEqua
 assert.ok(!js.includes('#album-art'),"Media state updates must not reference the removed album-art box");
 
 assert.ok(!js.includes('#album-art'),"Visualizer selector must not reference removed album art");
+\nassert.ok(html.includes("id=\\\"arrange-global\\\""), "Global arrange mode must be available");\nassert.ok(js.includes("keypanel-order:"), "Control order must persist per surface");\nassert.ok(js.includes("setArrangeMode(!arrangeMode)"), "Arrange mode must toggle");\nassert.ok(js.includes("longPressTimer=setTimeout"), "Touchpad long press must trigger right click");\nassert.ok(js.includes("touchDistance()") && js.includes("sendZoomWheel(dir)"), "Touchpad pinch must send zoom gestures");\nassert.ok(html.includes("id=\\\"zoom-in\\\"") && html.includes("id=\\\"zoom-out\\\""), "Touchpad must include zoom controls");\nassert.ok(js.includes("command:\\"Ctrl+Shift+N\\"") && js.includes("label:\\"Brush\\"), "Drawing profile must contain tool shortcuts rather than app launchers");\n
