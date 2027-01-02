@@ -673,7 +673,7 @@ internal static class Program
                         authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
                         await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
-                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-standby-apply-fit-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
+                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-draw-audio-visuals-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
@@ -683,7 +683,7 @@ internal static class Program
                     else if (type == "app.launch")
                     {
                         var app = root.GetProperty("app").GetString() ?? "";
-                        var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "settings" => "ms-settings:", "terminal" => "wt.exe", _ => "" };
+                        var executable = app switch { "notepad" => "notepad.exe", "calculator" => "calc.exe", "paint" => "mspaint.exe", "photoshop" => "Photoshop.exe", "gimp" => "gimp-3.0.exe", "krita" => "krita.exe", "inkscape" => "inkscape.exe", "paintdotnet" => "paintdotnet.exe", "settings" => "ms-settings:", "terminal" => "wt.exe", _ => "" };
                         if (executable.Length == 0) { await Send(socket, new { type = "error", requestId, message = "App is not on the approved launch list" }); continue; }
                         Native.Launch(executable); await Send(socket, new { type = "ok", requestId });
                     }
@@ -900,7 +900,7 @@ internal static class Program
 static class Native {
     [DllImport("user32.dll", SetLastError=true)] static extern bool LockWorkStation();
     public static void Lock() => LockWorkStation();
-    public static void Launch(string target) { var allowed = new[] { "taskmgr.exe", "explorer.exe", "notepad.exe", "calc.exe", "mspaint.exe", "ms-settings:" }; if (!allowed.Contains(target, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Launch target is not approved."); Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+    public static void Launch(string target) { var allowed = new[] { "taskmgr.exe", "explorer.exe", "notepad.exe", "calc.exe", "mspaint.exe", "Photoshop.exe", "gimp-3.0.exe", "gimp-2.10.exe", "krita.exe", "inkscape.exe", "paintdotnet.exe", "ms-settings:" }; if (!allowed.Contains(target, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Launch target is not approved."); Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
     public static void LaunchShortcut(string shortcut)
     {
         var roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu) }.Where(Directory.Exists);
