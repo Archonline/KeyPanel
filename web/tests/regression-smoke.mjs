@@ -139,10 +139,10 @@ assert.ok(css.includes('calc((100dvh - 120px) / max(1, var(--keypanel-grid-rows,
 console.log("Responsive grid layout checks passed.");
 
 
-assert.ok(html.includes('rel="manifest"') && html.includes('id="install-app"'), "Web App must expose a Chrome install option and link its manifest");
+assert.ok(html.includes('rel="manifest"') && !html.includes('id="install-app"'), "Keep manifest for Chrome menu installation without a custom header install button");
 assert.ok(manifest.icons.some(icon=>icon.sizes==="192x192") && manifest.icons.some(icon=>icon.sizes==="512x512"), "PWA manifest must include 192px and 512px app icons");
 assert.ok(manifest.display==="standalone" && manifest.start_url, "PWA manifest must launch in standalone app mode");
-assert.ok(js.includes('beforeinstallprompt') && js.includes('promptEvent.prompt()'), "Install button must invoke Chrome's deferred install prompt when available");
+assert.ok(!js.includes("beforeinstallprompt") && !js.includes("promptEvent.prompt()"), "Remove the custom Chrome install prompt function");
 assert.ok(js.includes('navigator.serviceWorker.register("./sw.js"') && js.includes('const pwaHost=(location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")'), "PWA service worker must register only on HTTPS or localhost, and not in packaged Android");
 assert.ok(sw.includes("keypanel-web-v10") && sw.includes("./icons/keypanel-512.png"), "Service worker cache must be versioned and include PWA icons");
 assert.ok(cs.includes('2027.01.02-touchpad-arrange-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
@@ -169,6 +169,11 @@ assert.ok(js.includes("keypanel-order:"), "Control order must persist per surfac
 assert.ok(js.includes("setArrangeMode(!arrangeMode)"), "Arrange mode must toggle");
 assert.ok(js.includes("longPressTimer=setTimeout"), "Touchpad long press must trigger right click");
 assert.ok(js.includes("touchDistance()") && js.includes("sendZoomWheel(dir)"), "Touchpad pinch must send zoom gestures");
-assert.ok(html.includes('id="zoom-in"') && html.includes('id="zoom-out"'), "Touchpad must include zoom controls");
+assert.ok(!html.includes('id="zoom-in"') && !html.includes('id="zoom-out"') && !html.includes("touchpad-gestures"), "Remove the zoom button strip from Mouse UI");
 assert.ok(js.includes('command:"Ctrl+Shift+N"') && js.includes('label:"Brush"'), "Drawing profile must contain tool shortcuts rather than app launchers");
 assert.ok(js.includes("arrangeLongTimer=setTimeout"), "Touch users must be able to long-press and drag controls to rearrange them");
+assert.ok(html.includes('id="deck-icons-only"') && html.includes('id="apps-icons-only"'),"Deck and Apps must each offer an Icons only display option");
+assert.ok(js.includes('keypanel-icons-only') && js.includes('function applyIconOnly(kind)'),"Icons-only display preferences must persist independently for Deck and Apps");
+assert.ok(js.includes('function applicationIcon(name)') && js.includes('/firefox|mozilla/') && js.includes('/command prompt|cmd[.]exe|^cmd$/'),"Installed apps must receive recognizable application-specific icons");
+assert.ok(js.includes('applicationIcon(m.app||m.label)'),"Control Space app-launch tiles must use application-specific icons");
+assert.ok(!html.includes('class="touchpad-gestures"') && !js.includes('$("#zoom-in")'),"Mouse view must not show zoom controls");
