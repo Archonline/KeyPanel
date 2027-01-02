@@ -484,3 +484,13 @@ body.maximized .surface-macros{gap:10px}
 .macro-grid.icons-only .macro-card .macro-order-controls{position:absolute;right:4px;bottom:4px}
 .icon-mode-toggle[aria-pressed="true"]{border-color:#399fe8;background:#102a43;color:#9bdcff}
 @media(max-width:520px){.macro-grid.icons-only .macro-card{min-height:64px;padding:7px}.macro-grid.icons-only .macro-card .tile-icon{font-size:27px}}
+
+/* Mousepad macro customization: per-tile size, touch-friendly ordering and edit state. */
+.surface-macro-actions{display:flex;align-items:center;gap:6px}
+.surface-macros.editing .surface-macro{outline:1px dashed #399fe8;cursor:grab;touch-action:pan-y;position:relative}
+.surface-order-controls{display:flex!important;gap:3px;margin-left:auto;align-self:stretch}
+.surface-order-controls span{width:22px;height:26px;border-radius:6px;background:#263a55;color:#d9ebff;display:grid;place-items:center;font-size:18px}
+.surface-macro.size-small{min-height:46px;padding:6px;gap:5px}.surface-macro.size-small>span:first-child{width:24px;height:24px;font-size:14px}.surface-macro.size-small>b{font-size:9px}
+.surface-macro.size-large{min-height:76px;padding:12px;gap:10px}.surface-macro.size-large>span:first-child{width:40px;height:40px;font-size:23px}.surface-macro.size-large>b{font-size:12px}
+.surface-macro.size-xl{min-height:96px;padding:14px;gap:12px}.surface-macro.size-xl>span:first-child{width:50px;height:50px;font-size:29px}.surface-macro.size-xl>b{font-size:13px}
+@media(max-width:520px){.surface-macro-actions{gap:4px}.surface-macro-actions button{padding:7px 8px;font-size:9px}.surface-macro.size-xl{min-height:82px}.surface-macro.size-xl>span:first-child{width:42px;height:42px;font-size:24px}}
