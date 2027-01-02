@@ -361,7 +361,9 @@
   $("#pomodoro-duration").addEventListener("change",()=>{stopPomodoro();pomodoroRemaining=Number($("#pomodoro-duration").value)||1500;updatePomodoro()});
   $("#pomodoro-start").addEventListener("click",()=>{if(pomodoroRunning){stopPomodoro();$("#pomodoro-start").textContent="Resume"}else startPomodoro()});
   $("#pomodoro-reset").addEventListener("click",()=>{stopPomodoro();pomodoroRemaining=Number($("#pomodoro-duration").value)||1500;$("#pomodoro-start").textContent="Start";updatePomodoro()});
-  window.addEventListener("resize",()=>{resizeVisualizerCanvas();drawSpectrum(lastVisualizerValues||[])});\n  let lastVisualizerValues=[];\n  function visualizerFullscreen(on){const panel=$("#media-panel")||$(".media-panel");document.body.classList.toggle("visualizer-fullscreen",on);$("#visualizer-expand").setAttribute("aria-pressed",String(on));$("#visualizer-expand").textContent=on?"⤢ Exit full screen":"⛶ Full screen";if(on){panel?.requestFullscreen?.().catch(()=>{});resetIdle()}else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
+  window.addEventListener("resize",()=>{resizeVisualizerCanvas();drawSpectrum(lastVisualizerValues||[])});
+  let lastVisualizerValues=[];
+  function visualizerFullscreen(on){const panel=$("#media-panel")||$(".media-panel");document.body.classList.toggle("visualizer-fullscreen",on);$("#visualizer-expand").setAttribute("aria-pressed",String(on));$("#visualizer-expand").textContent=on?"⤢ Exit full screen":"⛶ Full screen";if(on){panel?.requestFullscreen?.().catch(()=>{});resetIdle()}else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
   $("#visualizer-expand").addEventListener("click",()=>visualizerFullscreen(!document.body.classList.contains("visualizer-fullscreen")));
   document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement){document.body.classList.remove("visualizer-fullscreen");$("#visualizer-expand").setAttribute("aria-pressed","false");$("#visualizer-expand").textContent="⛶ Full screen"}});
   function drawEqualizer(values){
