@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const WEB_BUILD_ID = "2027.01.02-tray-click-icon-1";
+  const WEB_BUILD_ID = "2027.01.02-pwa-install-1";
   const $$ = (s) => [...document.querySelectorAll(s)];
   const readJSON = (key, fallback) => { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   let socket = null, paired = false, editMode = false, toastTimer = 0, lastPointer = null, pointerStart = null, pointerMoved = false, reconnectTimer = null, keepAliveTimer = null, reconnectAttempts = 0, manualDisconnect = false, connectionConfig = null, authenticated = false;
@@ -423,8 +423,33 @@
   $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
   if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
-  // The Companion serves a versioned, embedded frontend. Disable legacy service workers so they cannot pin an obsolete UI.
-  if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});}
-  if("caches" in window){caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("keypanel-web-")).map(key=>caches.delete(key)))).catch(()=>{});}
+  // Chrome/Edge install affordance. The app remains usable when browser-managed install UI is unavailable.
+  let deferredInstallPrompt = null;
+  const installButton = $("#install-app");
+  if(installButton){
+    window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.classList.add("install-ready");installButton.title="Install KeyPanel on this device";});
+    window.addEventListener("appinstalled",()=>{deferredInstallPrompt=null;installButton.classList.remove("install-ready");installButton.textContent="Installed";installButton.disabled=true;});
+    installButton.addEventListener("click",async()=>{
+      if(!window.isSecureContext || location.protocol!=="https:" && location.hostname!=="localhost" && location.hostname!=="127.0.0.1"){
+        toast("Chrome installation requires HTTPS or localhost. Open the HTTPS-hosted KeyPanel page.");
+        return;
+      }
+      if(!deferredInstallPrompt){
+        toast("In Chrome, open ⋮ and choose Install app or Add to Home screen.");
+        return;
+      }
+      const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;
+      try{await promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==="accepted")installButton.classList.remove("install-ready");}
+      catch(error){toast("Chrome could not start installation. Use Chrome menu → Install app.");}
+    });
+  }
+  // Only the HTTPS-hosted web app registers a PWA worker. The Windows Companion and
+  // Android WebView keep their own asset/version lifecycle and must not be intercepted.
+  const pwaHost=location.protocol==="https:" && !packagedAndroid;
+  if("serviceWorker" in navigator){
+    if(pwaHost)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{});
+    else navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});
+  }
+  if("caches" in window && !pwaHost)caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("keypanel-web-")).map(key=>caches.delete(key)))).catch(()=>{});
   setInterval(()=>{if(paired)requestMonitor()},5000);
 })();
