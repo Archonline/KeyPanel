@@ -781,6 +781,7 @@ internal static class Program
                 "volumeUp" => 0xAF,
                 "volumeDown" => 0xAE,
                 "mute" => 0xAD,
+                "stop" => 0xB2,      // VK_MEDIA_STOP
                 _ => 0
             };
             if (fallbackKey == 0) return false;
@@ -802,6 +803,7 @@ internal static class Program
                         : await session.TryPlayAsync(),
                     "next" => await session.TrySkipNextAsync(),
                     "previous" => await session.TrySkipPreviousAsync(),
+                    "stop" => await session.TryStopAsync(),
                     _ => false
                 };
                 if (succeeded) return true;
