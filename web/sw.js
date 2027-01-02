@@ -1,5 +1,5 @@
-const CACHE="keypanel-web-v9";
-const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest"];
+const CACHE="keypanel-web-v10";
+const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icons/keypanel-192.png","./icons/keypanel-512.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll(ASSETS);
