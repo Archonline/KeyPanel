@@ -147,3 +147,5 @@ assert.ok(js.includes('navigator.serviceWorker.register("./sw.js"') && js.includ
 assert.ok(sw.includes("keypanel-web-v10") && sw.includes("./icons/keypanel-512.png"), "Service worker cache must be versioned and include PWA icons");
 assert.ok(cs.includes('2027.01.02-pwa-install-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
 console.log("Chrome PWA install checks passed.");
+
+assert.ok(js.includes("Chrome blocks insecure WebSockets from HTTPS pages") && js.includes("Authenticated WSS support is required"), "HTTPS-installed PWA must explain the current Companion transport limitation");
