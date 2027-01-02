@@ -501,3 +501,18 @@ body.visualizer-fullscreen{overflow:hidden}body.visualizer-fullscreen .app-shell
 @media(max-width:600px){.pomodoro-controls{width:100%}.visualizer-expand{margin-left:auto}}
 
 body.visualizer-fullscreen .visualizer-toolbar{display:block!important;position:fixed;z-index:1002;top:10px;right:10px;margin:0;padding:0;background:transparent;border:0}body.visualizer-fullscreen .visualizer-toolbar>*:not(#visualizer-expand){display:none!important}body.visualizer-fullscreen #visualizer-expand{opacity:.72}
+
+/* Additional cinematic standby scenes and smoother, richer motion. */
+.standby-screen.mode-matrix{background:radial-gradient(ellipse at center,#102b32,#03090d 75%)}
+.standby-screen.mode-matrix:before{content:"";position:absolute;inset:-30%;opacity:.55;background:repeating-linear-gradient(90deg,transparent 0 3.2%,#36e6b522 3.3% 3.42%,transparent 3.5% 6.4%);mask-image:linear-gradient(transparent,#000 20%,#000 85%,transparent);animation:matrix-rain 7s linear infinite}
+.standby-screen.mode-nebula{background:radial-gradient(ellipse at 25% 35%,#3b2b78,#132b50 38%,#070b1b 78%)}
+.standby-screen.mode-nebula:before,.standby-screen.mode-nebula:after{content:"";position:absolute;width:75vmax;height:75vmax;border-radius:50%;filter:blur(45px);background:conic-gradient(from 0deg,#4c3eaa44,#30a6ba33,#a34fbd44,#4c3eaa44);animation:nebula-turn 38s linear infinite}
+.standby-screen.mode-nebula:after{width:55vmax;height:55vmax;animation-direction:reverse;animation-duration:29s;opacity:.7}
+.standby-screen.mode-ocean{background:linear-gradient(160deg,#06152b,#07506a 48%,#020914)}
+.standby-screen.mode-ocean:before{content:"";position:absolute;inset:35% -20% -45%;border-radius:50% 50% 0 0;background:repeating-radial-gradient(ellipse at 50% 0%,#48d9ef22 0 2px,transparent 3px 28px);filter:blur(2px);animation:ocean-wave 9s ease-in-out infinite alternate}
+@keyframes matrix-rain{from{transform:translateY(-8%)}to{transform:translateY(8%)}}
+@keyframes nebula-turn{from{transform:rotate(0) scale(.85)}to{transform:rotate(360deg) scale(1.12)}}
+@keyframes ocean-wave{from{transform:translate3d(-3%,0,0) scale(1)}to{transform:translate3d(3%,-8%,0) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.standby-screen.mode-matrix:before,.standby-screen.mode-nebula:before,.standby-screen.mode-nebula:after,.standby-screen.mode-ocean:before{animation:none!important}}
+/* Canvas backing store is sized to devicePixelRatio in JavaScript for crisp high-DPI rendering. */
+body.visualizer-fullscreen #visualizer-canvas{display:block;box-sizing:border-box;width:100vw!important;height:100dvh!important;image-rendering:auto}
