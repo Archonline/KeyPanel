@@ -455,3 +455,11 @@ body.maximized .surface-macros{gap:10px}
 #macro-grid .macro-card small,#apps-grid .macro-card small{font-size:clamp(7px,.8vw,10px);overflow-wrap:anywhere}
 @media(max-width:850px){.deck-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.grid-layout-control select{padding:7px 8px}.section-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.apps-grid .macro-card{min-height:clamp(72px,calc((100dvh - 190px) / max(1, var(--keypanel-grid-rows, 3))),132px)}}
 @media(orientation:landscape) and (max-width:1200px) and (pointer:coarse){#macro-grid .macro-card,#apps-grid .macro-card{min-height:clamp(58px,calc((100dvh - 120px) / max(1, var(--keypanel-grid-rows, 3))),112px);padding:7px}#macro-grid .macro-card b,#apps-grid .macro-card b{font-size:clamp(8px,1.2vw,11px)}#macro-grid .macro-card small,#apps-grid .macro-card small{font-size:clamp(7px,.9vw,9px)}}
+
+
+/* Chrome PWA install affordance. */
+.install-app-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 11px;border:1px solid #344866;border-radius:10px;background:#142238;color:#dceaff;font:600 11px inherit;cursor:pointer;white-space:nowrap;transition:background .18s,border-color .18s,box-shadow .18s}
+.install-app-button>span{font-size:15px;line-height:1}
+.install-app-button.install-ready{border-color:#5a91d5;background:linear-gradient(135deg,#1c4774,#25365f);box-shadow:0 0 0 2px #4e8ed522}
+.install-app-button:disabled{opacity:.65;cursor:default}
+@media(max-width:520px){.install-app-button{min-height:31px;padding:0 8px;font-size:10px}.top-actions{gap:5px}}
