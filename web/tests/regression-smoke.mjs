@@ -177,3 +177,9 @@ assert.ok(js.includes('keypanel-icons-only') && js.includes('function applyIconO
 assert.ok(js.includes('function applicationIcon(name)') && js.includes('/firefox|mozilla/') && js.includes('/command prompt|cmd[.]exe|^cmd$/'),"Installed apps must receive recognizable application-specific icons");
 assert.ok(js.includes('applicationIcon(m.app||m.label)'),"Control Space app-launch tiles must use application-specific icons");
 assert.ok(!html.includes('class="touchpad-gestures"') && !js.includes('$("#zoom-in")'),"Mouse view must not show zoom controls");
+
+assert.ok(html.includes('id="mouse-macros-edit"'),"Mousepad must offer an Arrange / Edit mode for its shortcut icons");
+assert.ok(html.includes('id="macro-size"') && html.includes('value="large"') && html.includes('value="xl"'),"Mousepad macro editor must offer multiple tile sizes");
+assert.ok(js.includes("function moveSurfaceMacro(target,from,to)") && js.includes("mouseMacrosEditMode"),"Mousepad macro icons must be reorderable and editable");
+assert.ok(js.includes('size-"+(m.size||"normal")') && js.includes('$("#macro-size").value=m.size||"normal"'),"Mousepad macro tile sizes must persist and restore");
+assert.ok(css.includes(".surface-macro.size-large") && css.includes(".surface-macro.size-xl"),"Mousepad macro icons must support larger tile and icon sizes");
