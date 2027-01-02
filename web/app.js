@@ -502,11 +502,20 @@
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>wheel.addEventListener(ev,()=>wheelY=null));
   pad.addEventListener("wheel",e=>{e.preventDefault();scrollBy(e.deltaY)}, {passive:false});
   $("#refresh-monitor").addEventListener("click",requestMonitor);
-  $("#standby-now").addEventListener("click",()=>{showStandby();$("#settings-modal").classList.remove("open")});
+  $("#standby-now").addEventListener("click",()=>{const mode=$("#standby-mode").value;$("#settings-modal").classList.remove("open");showStandby(true,mode)});
   function updateStandby(){const now=new Date();$("#standby-clock").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("#standby-date").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});$("#standby-system").textContent=paired?$("#mini-host").textContent+" · CPU "+$("#mini-cpu").textContent+" · RAM "+$("#mini-ram").textContent:"KEYPANEL · READY"}
   function applyStandbyFit(){const fit=$("#standby-fit").value||"contain";$("#standby-image").style.objectFit=fit;$("#standby-video").style.objectFit=fit;return fit}
-  function showStandby(){if(mediaIsPlaying){resetIdle();return}const e=$("#standby-screen"),mode=localStorage.getItem("keypanel-standby-mode")||"clock",image=$("#standby-image"),video=$("#standby-video");e.className="standby-screen show mode-"+mode;applyStandbyFit();image.style.display=mode==="media"&&image.src?"block":"none";video.style.display=mode==="media"&&video.src?"block":"none";updateStandby();if(mode==="media"&&video.src)video.play().catch(()=>{});else{video.pause()}if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}
-  function wakeStandby(){$("#standby-screen").classList.remove("show");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});resetIdle()}
+  function showStandby(force=false,modeOverride=null){
+    if(mediaIsPlaying&&!force){resetIdle();return}
+    const e=$("#standby-screen"),mode=modeOverride||localStorage.getItem("keypanel-standby-mode")||"clock",image=$("#standby-image"),video=$("#standby-video");
+    e.className="standby-screen show mode-"+mode;applyStandbyFit();
+    image.style.display=mode==="media"&&image.getAttribute("src")?"block":"none";
+    video.style.display=mode==="media"&&video.getAttribute("src")?"block":"none";
+    updateStandby();
+    if(mode==="media"&&video.getAttribute("src"))video.play().catch(()=>{});else video.pause();
+    // The fixed overlay already fills the viewport. Automatic timers cannot request browser fullscreen.
+  }
+  function wakeStandby(){$("#standby-screen").classList.remove("show");$("#standby-video").pause();resetIdle()}
   function resetIdle(){clearTimeout(idleTimer);const seconds=Number($("#standby-delay").value||30);if(seconds)idleTimer=setTimeout(showStandby,seconds*1000)}
   $("#standby-mode").value=localStorage.getItem("keypanel-standby-mode")||"clock";$("#standby-fit").value=localStorage.getItem("keypanel-standby-fit")||"contain";applyStandbyFit();
   $("#standby-delay").addEventListener("change",resetIdle);$("#standby-mode").addEventListener("change",updateStandbyStudioPreview);$("#standby-fit").addEventListener("change",applyStandbyFit);
@@ -517,11 +526,13 @@
     document.body.classList.toggle("maximized",active);
     $("#maximize-toggle").textContent=active?"⤢":"⛶";
     $("#maximize-toggle").setAttribute("aria-label",active?"Restore normal workspace":"Maximize phone workspace");
+    $("#maximize-toggle").setAttribute("aria-pressed",String(active));
   }
   async function toggleWorkspace(active){
+    // CSS maximization is the reliable fallback; browser fullscreen is an enhancement.
     setMaximized(active);
-    if(active&&document.documentElement.requestFullscreen&&!document.fullscreenElement){try{await document.documentElement.requestFullscreen()}catch{}}
-    else if(!active&&document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
+    if(active&&document.documentElement.requestFullscreen&&!document.fullscreenElement){try{await document.documentElement.requestFullscreen()}catch{ /* Keep CSS maximized when browser fullscreen is denied. */ }}
+    else if(!active&&document.fullscreenElement===document.documentElement){try{await document.exitFullscreen()}catch{}}
   }
   $("#maximize-toggle").addEventListener("click",()=>toggleWorkspace(!document.body.classList.contains("maximized")));
   document.addEventListener("fullscreenchange",()=>{resizeVisualizerCanvas();drawSpectrum(lastVisualizerValues||[]);if(!document.fullscreenElement&&document.body.classList.contains("maximized"))setMaximized(false)});
