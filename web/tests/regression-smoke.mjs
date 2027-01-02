@@ -8,6 +8,8 @@ const html = read("web/index.html");
 const js = read("web/app.js");
 const cs = read("windows/KeyPanel.Companion/Program.cs");
 const css = read("web/styles.css");
+const sw = read("web/sw.js");
+const manifest = JSON.parse(read("web/manifest.webmanifest"));
 
 assert.doesNotThrow(() => new Function(js), "Web App JavaScript must parse");
 
