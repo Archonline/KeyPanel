@@ -116,7 +116,7 @@
   function applyAllGridLayouts(){applyGridLayout("deck");applyGridLayout("apps")}
   function renderSurfaceMacros(target){const host=$("#"+target+"-macros");host.replaceChildren();(surfaceMacros[target]||[]).forEach((m,i)=>{const b=document.createElement("button");b.className="surface-macro "+m.color;b.type="button";const icon=document.createElement("span"),title=document.createElement("b");icon.textContent=m.icon;title.textContent=m.label;b.append(icon,title);b.addEventListener("click",()=>runMacro(m));b.addEventListener("contextmenu",e=>{e.preventDefault();openMacro(i,target)});host.append(b)});if(!surfaceMacros[target]?.length){const hint=document.createElement("span");hint.className="surface-empty";hint.textContent="Add a shortcut or macro for quick access.";host.append(hint)}}
   function moveMacro(from,to){if(from<0||to<0||from>=macros.length||to>=macros.length||from===to)return;const [item]=macros.splice(from,1);macros.splice(to,0,item);persistMacros();renderMacros()}
-  function renderMacros(){const g=$("#macro-grid");g.replaceChildren();g.classList.toggle("editing",editMode);macros.forEach((m,i)=>{const b=document.createElement("button");b.className="macro-card "+m.color;b.type="button";b.dataset.macroIndex=String(i);const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=m.icon;const title=document.createElement("b");title.textContent=m.label;const sub=document.createElement("small");sub.textContent=editMode?"Tap to edit · use arrows to arrange":(m.sub||m.command||"Custom action");b.append(icon,title,sub);if(editMode){const controls=document.createElement("span");controls.className="macro-order-controls";const up=document.createElement("span");up.textContent="▲";up.title="Move left / up";const down=document.createElement("span");down.textContent="▼";down.title="Move right / down";up.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i-1)});down.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i+1)});controls.append(up,down);b.append(controls)}b.addEventListener("click",()=>editMode?openMacro(i):runMacro(m));b.addEventListener("contextmenu",e=>{e.preventDefault();openMacro(i)});b.draggable=editMode;b.addEventListener("dragstart",e=>{if(!editMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="move"});b.addEventListener("dragover",e=>{if(editMode)e.preventDefault()});b.addEventListener("drop",e=>{if(!editMode)return;e.preventDefault();moveMacro(Number(e.dataTransfer.getData("text/plain")),i)});g.append(b)});$("#deck-count").textContent=macros.length+" ACTIONS";applyGridLayout("deck")}
+  function renderMacros(){const g=$("#macro-grid");g.replaceChildren();g.classList.toggle("editing",editMode);macros.forEach((m,i)=>{const b=document.createElement("button");b.className="macro-card "+m.color;b.type="button";b.dataset.macroIndex=String(i);const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=m.action==="app.launch"?applicationIcon(m.app||m.label):m.icon;const title=document.createElement("b");title.textContent=m.label;const sub=document.createElement("small");sub.textContent=editMode?"Tap to edit · use arrows to arrange":(m.sub||m.command||"Custom action");b.append(icon,title,sub);if(editMode){const controls=document.createElement("span");controls.className="macro-order-controls";const up=document.createElement("span");up.textContent="▲";up.title="Move left / up";const down=document.createElement("span");down.textContent="▼";down.title="Move right / down";up.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i-1)});down.addEventListener("click",e=>{e.stopPropagation();moveMacro(i,i+1)});controls.append(up,down);b.append(controls)}b.addEventListener("click",()=>editMode?openMacro(i):runMacro(m));b.addEventListener("contextmenu",e=>{e.preventDefault();openMacro(i)});b.draggable=editMode;b.addEventListener("dragstart",e=>{if(!editMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="move"});b.addEventListener("dragover",e=>{if(editMode)e.preventDefault()});b.addEventListener("drop",e=>{if(!editMode)return;e.preventDefault();moveMacro(Number(e.dataTransfer.getData("text/plain")),i)});g.append(b)});$("#deck-count").textContent=macros.length+" ACTIONS";applyGridLayout("deck")}
   function runMacro(m){
     let sent=false;
     if(m.action==="media")sent=send({type:"media",action:m.media});
@@ -226,9 +226,30 @@
   // Restore the last explicitly remembered pairing and retry while the Companion starts.
   if(rememberedPin&&settings.host){connectionConfig={host:settings.host,pin:rememberedPin,port:settings.port||"8765"};manualDisconnect=false;$("#modal-note").textContent="Remembered PC found. Connecting automatically…";setTimeout(()=>openSocket(true),450)}
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&connectionConfig&&!paired){if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}openSocket(true)}else if(document.visibilityState==="visible"&&paired)send({type:"ping"})});
+
+  const iconOnlyPrefs=readJSON("keypanel-icons-only",{deck:false,apps:false});
+  function applyIconOnly(kind){const grid=$("#"+(kind==="deck"?"macro-grid":"apps-grid"));const button=$("#"+kind+"-icons-only");const enabled=!!iconOnlyPrefs[kind];grid?.classList.toggle("icons-only",enabled);if(button){button.setAttribute("aria-pressed",String(enabled));button.querySelector("span").textContent=enabled?"Show labels":"Icons only"}}
+  ["deck","apps"].forEach(kind=>{applyIconOnly(kind);$("#"+kind+"-icons-only").addEventListener("click",()=>{iconOnlyPrefs[kind]=!iconOnlyPrefs[kind];localStorage.setItem("keypanel-icons-only",JSON.stringify(iconOnlyPrefs));applyIconOnly(kind)})});
+
   function requestMonitor(){send({type:"monitor.get"})}
+
+  function applicationIcon(name){
+    const n=String(name||"").toLowerCase();
+    const rules=[
+      [/firefox|mozilla/,"🦊"],[/chrome|chromium/,"🌐"],[/edge/,"🌊"],[/brave/,"🦁"],[/opera/,"🔴"],
+      [/command prompt|cmd[.]exe|^cmd$/," >_ "],[/powershell|terminal|windows terminal/," >_ "],
+      [/visual studio code|vscode|^code$/,"</>"],[/visual studio/,"VS"],[/photoshop/,"Ps"],[/illustrator/,"Ai"],
+      [/premiere/,"Pr"],[/after effects/,"Ae"],[/lightroom/,"Lr"],[/gimp/,"G"],[/krita/,"K"],
+      [/inkscape/,"In"],[/paint[.]net/,"Pd"],[/paint/,"🎨"],[/notepad[+][+]/,"N++"],[/notepad/,"▤"],
+      [/calculator/,"⌗"],[/explorer|file manager/,"📁"],[/task manager/,"▥"],[/spotify/,"♫"],
+      [/discord/,"◉"],[/steam/,"♨"],[/obs/,"◉"],[/vlc/,"▶"],[/word/,"W"],[/excel/,"X"],[/powerpoint/,"P"],
+      [/outlook/,"✉"],[/onenote/,"N"],[/teams/,"T"],[/zoom/,"Z"],[/blender/,"B"],[/figma/,"F"]
+    ];
+    return rules.find(([pattern])=>pattern.test(n))?.[1]||String(name||"App").trim().slice(0,2).toUpperCase()||"APP";
+  }
+
   function requestApps(){if(send({type:"app.list"}))$("#apps-status").textContent="Scanning Start Menu shortcuts…";}
-  function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||"▣";const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":"") :"No Start Menu shortcuts were found on this PC.";applyGridLayout("apps")}
+  function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||applicationIcon(edit.name||app.name);const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":"") :"No Start Menu shortcuts were found on this PC.";applyGridLayout("apps")}
   function openAppEdit(app){const edit=appEdits[app.id]||{};$("#app-edit-name").value=edit.name||app.name;$("#app-edit-icon").value=edit.icon||"▣";$("#app-edit-modal").dataset.appId=app.id;$("#app-edit-modal").classList.add("open")}
   function updateMonitor(m){
     const cpu=Number.isFinite(m.cpu)?Math.max(0,Math.min(100,m.cpu)):0;
@@ -419,7 +440,6 @@
   });
   function endTouch(e){finishLongPress();activeTouches.delete(e.pointerId);pad.classList.remove("right-clicked");if(activeTouches.size===0){if(pointerStart&&!pointerMoved&&!longPressFired)send({type:"mouse.click",button:"left"});if(pendingMouseX||pendingMouseY)flushMouseMove(true);clearTrackpad();pinchStartDistance=pinchLastDistance=pinchZoomRemainder=0}else if(activeTouches.size===1){const remaining=[...activeTouches.values()][0];lastPointer={...remaining};pointerStart={...remaining};pointerMoved=true}}
   pad.addEventListener("pointerup",endTouch);pad.addEventListener("pointercancel",endTouch);pad.addEventListener("lostpointercapture",endTouch);
-  $("#zoom-in").addEventListener("click",()=>sendZoomWheel(1));$("#zoom-out").addEventListener("click",()=>sendZoomWheel(-1));$("#zoom-reset").addEventListener("click",()=>{send({type:"hotkey",combo:"Ctrl+0"})});
 
   const wheel=$("#scroll-wheel");
   // Windows expects wheel deltas in WHEEL_DELTA (120) units. Accumulate
@@ -469,26 +489,7 @@
   $("#refresh-apps").addEventListener("click",requestApps);
   setConnected(false);
   if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
-  // Chrome/Edge install affordance. The app remains usable when browser-managed install UI is unavailable.
-  let deferredInstallPrompt = null;
-  const installButton = $("#install-app");
-  if(installButton){
-    window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.classList.add("install-ready");installButton.title="Install KeyPanel on this device";});
-    window.addEventListener("appinstalled",()=>{deferredInstallPrompt=null;installButton.classList.remove("install-ready");installButton.textContent="Installed";installButton.disabled=true;});
-    installButton.addEventListener("click",async()=>{
-      if(!window.isSecureContext || location.protocol!=="https:" && location.hostname!=="localhost" && location.hostname!=="127.0.0.1"){
-        toast("Chrome installation requires HTTPS or localhost. Open the HTTPS-hosted KeyPanel page.");
-        return;
-      }
-      if(!deferredInstallPrompt){
-        toast("In Chrome, open ⋮ and choose Install app or Add to Home screen.");
-        return;
-      }
-      const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;
-      try{await promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==="accepted")installButton.classList.remove("install-ready");}
-      catch(error){toast("Chrome could not start installation. Use Chrome menu → Install app.");}
-    });
-  }
+  // Chrome's own menu controls installation; KeyPanel does not add a second install button.
   // Only the HTTPS-hosted web app registers a PWA worker. The Windows Companion and
   // Android WebView keep their own asset/version lifecycle and must not be intercepted.
   const pwaHost=(location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1") && !packagedAndroid;
