@@ -438,3 +438,8 @@ body.maximized .surface-macros{gap:10px}
   .trackpad-wrap{width:100%;margin:0 auto}
   .media-panel{padding:14px;min-height:0}
 }
+
+
+/* Use a dedicated image layer for uploaded stills/GIFs; media-only black base must not cover them. */
+.standby-screen .standby-image{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.standby-screen.mode-media .standby-image{display:block}
