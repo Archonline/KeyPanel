@@ -49,12 +49,12 @@ assert.ok(cs.includes("KeyEvent((ushort)vk, false, true) && KeyEvent((ushort)vk,
 
 
 assert.ok(cs.includes("Companion Windows session "), "Input failures must report the Windows session");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-standby-apply-fit-1"'), "Web App must identify its deployed build");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-draw-audio-visuals-1"'), "Web App must identify its deployed build");
 assert.ok(js.includes('$$("[data-browser-hotkey]").forEach'), "Browser hotkey initialization must use the all-matches selector");
 assert.ok(!/(?<!\$)\$\("\[data-browser-hotkey\]"\)\.forEach/.test(js), "Single-element querySelector must not be used as an array forEach");
 assert.ok(js.includes('"Web App "+WEB_BUILD_ID+" ↔ Companion "+msg.buildId'), "Phone must display the active Web App and Companion build pair");
 
-assert.ok(cs.includes('buildId = "2027.01.02-standby-apply-fit-1"'), "Companion must identify its deployed build");
+assert.ok(cs.includes('buildId = "2027.01.02-draw-audio-visuals-1"'), "Companion must identify its deployed build");
 assert.ok(cs.includes('new { type = "ok", requestId, message = "Launching app" }'), "App launch acknowledgement must be correlated");
 
 
@@ -118,8 +118,8 @@ assert.ok(css.includes(".standby-screen.mode-media .standby-image{display:block}
 assert.ok(js.includes('image.src=activeStandbyObjectUrl;image.style.display="block"'), "Selecting a still image or GIF must bind it to the visible standby image layer");
 assert.ok(js.includes("if(rememberedPin&&settings.host){connectionConfig="), "A remembered phone pairing must reconnect automatically when the Companion is available");
 assert.ok(cs.includes("LoadOrCreatePairingPin") && cs.includes("pairing.pin"), "Windows Companion must persist its pairing PIN across restarts");
-assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-standby-apply-fit-1"'), "Web App build identifier must match the auto-pair update");
-assert.ok(cs.includes('buildId = "2027.01.02-standby-apply-fit-1"'), "Companion build identifier must match the auto-pair update");
+assert.ok(js.includes('const WEB_BUILD_ID = "2027.01.02-draw-audio-visuals-1"'), "Web App build identifier must match the auto-pair update");
+assert.ok(cs.includes('buildId = "2027.01.02-draw-audio-visuals-1"'), "Companion build identifier must match the auto-pair update");
 
 assert.ok(js.includes('$("#standby-image").removeAttribute("src");$("#standby-image").style.display="none"'), "Removing the selected standby item must clear its image layer");
 assert.ok(js.includes('$("#standby-video").pause();$("#standby-video").removeAttribute("src")'), "Removing the selected standby item must stop and clear video playback");
@@ -145,7 +145,7 @@ assert.ok(manifest.display==="standalone" && manifest.start_url, "PWA manifest m
 assert.ok(js.includes('beforeinstallprompt') && js.includes('promptEvent.prompt()'), "Install button must invoke Chrome's deferred install prompt when available");
 assert.ok(js.includes('navigator.serviceWorker.register("./sw.js"') && js.includes('const pwaHost=location.protocol==="https:"'), "Only the HTTPS web deployment should register the PWA service worker");
 assert.ok(sw.includes("keypanel-web-v10") && sw.includes("./icons/keypanel-512.png"), "Service worker cache must be versioned and include PWA icons");
-assert.ok(cs.includes('2027.01.02-standby-apply-fit-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
+assert.ok(cs.includes('2027.01.02-draw-audio-visuals-1'), "Windows Companion build identifier must match the PWA-enabled Web App");
 console.log("Chrome PWA install checks passed.");
 
 assert.ok(js.includes("Chrome blocks insecure WebSockets from HTTPS pages") && js.includes("Authenticated WSS support is required"), "HTTPS-installed PWA must explain the current Companion transport limitation");
@@ -154,3 +154,10 @@ assert.ok(html.includes('id="standby-apply"'), "Standby settings must have an ex
 assert.ok(html.includes('id="standby-fit"') && html.includes('value="contain"') && html.includes('value="fill"'), "Standby artwork must offer no-clipping fit and stretch modes");
 assert.ok(js.includes("function applyStandbyFit()") && js.includes("style.objectFit=fit"), "Image and video sizing must apply the selected fit mode");
 assert.ok(js.includes('localStorage.setItem("keypanel-standby-fit",fit)') && js.includes('$("#standby-apply").addEventListener("click"'), "Standby settings must be committed explicitly by Apply");
+
+assert.ok(html.includes('<option>Drawing / Paint</option>'),"Drawing/Paint profile must be selectable");
+for(const app of ["photoshop","gimp","krita","inkscape","paintdotnet"])assert.ok(js.includes('app:"'+app+'"'),"Drawing profile must include "+app);
+assert.ok(html.indexOf('id="visualizer-canvas"')<html.indexOf('id="track-title"'),"Live spectrum must appear above track title");
+assert.ok(!html.includes('id="album-art"'),"Old album icon box must be removed");
+for(const mode of ["scope","radial","blocks","columns"])assert.ok(html.includes('value="'+mode+'"'),"Additional Winamp-style visualizer "+mode+" must be selectable");
+assert.ok(html.includes('id="equalizer-canvas"')&&js.includes("function drawEqualizer"),"Live ten-band equalizer must replace the former spectrum position");
