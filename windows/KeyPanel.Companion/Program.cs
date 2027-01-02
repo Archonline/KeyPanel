@@ -790,8 +790,8 @@ internal static class Program
 
             var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
             var sessions = manager.GetSessions();
-            var session = sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-                ?? manager.GetCurrentSession()
+            var session = manager.GetCurrentSession()
+                ?? sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                 ?? sessions.FirstOrDefault();
             if (session is not null)
             {
@@ -824,8 +824,8 @@ internal static class Program
         {
             var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
             var sessions = manager.GetSessions();
-            var session = sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-                ?? manager.GetCurrentSession()
+            var session = manager.GetCurrentSession()
+                ?? sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                 ?? sessions.FirstOrDefault();
             if (session == null) return new { type = "media.state", title = "", artist = "", album = "", playbackStatus = "Stopped", source = "NO ACTIVE MEDIA SESSION" };
             var properties = await session.TryGetMediaPropertiesAsync();
