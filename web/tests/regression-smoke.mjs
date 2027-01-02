@@ -190,3 +190,7 @@ assert.ok(js.includes('send({type:"media",action:"stop"})'),"Pomodoro completion
 assert.ok(cs.includes('"stop" => 0xB2') && cs.includes('await session.TryStopAsync()'),"Windows Companion must support an explicit media stop action");
 assert.ok(html.includes('id="visualizer-expand"') && css.includes("body.visualizer-fullscreen #visualizer-canvas"),"Media visualization must expand to full-screen phone view");
 assert.ok(js.includes("if(mediaIsPlaying){resetIdle();return}"),"Active music playback must suppress standby while visualization is available");
+
+assert.ok(html.includes('id="media-panel"'), "Media Center playback panel must have its stable container ID");
+assert.ok((cs.match(/var session = manager\.GetCurrentSession\(\)/g)||[]).length===2, "Media commands and metadata must prioritize Windows current media session, including background or paused sessions");
+assert.ok(cs.includes("return Native.Media(fallbackKey)"), "Media controls must retain system-wide multimedia-key fallback when a player does not expose GSMTC controls");
