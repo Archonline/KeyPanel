@@ -21,6 +21,9 @@
     system:["System","A live view of your connected Windows device."]
   };
   let activeProfile=localStorage.getItem("keypanel-profile")||"Default", editIndex=-1, idleTimer=null, expandTimer=null, activeView="deck", macroTarget="deck", surfaceMacros=readJSON("keypanel-surface-macros",{numpad:[],mouse:[]}), mouseMacrosEditMode=false, appsEditMode=false, appEdits=readJSON("keypanel-app-edits",{}), appOrder=readJSON("keypanel-app-order",[]), currentApps=[];
+  let appProfiles=readJSON("keypanel-app-profiles",{});
+  if(!appProfiles||typeof appProfiles!=="object"||Array.isArray(appProfiles))appProfiles={};
+  let activeAppProfile=localStorage.getItem("keypanel-active-app-profile")||"All apps";
   const baseMacros=[...$("#macro-grid").children].map(e=>({label:e.querySelector("b").textContent,icon:e.querySelector(".tile-icon").textContent,sub:e.querySelector("small").textContent,color:[...e.classList].find(x=>["blue","violet","cyan","amber","pink","green","red"].includes(x))||"blue",action:e.dataset.action,app:e.dataset.app,media:e.dataset.media}));
   const profilePresets={
     Default:baseMacros,
@@ -250,7 +253,26 @@
   }
 
   function requestApps(){if(send({type:"app.list"}))$("#apps-status").textContent="Scanning Start Menu shortcuts…";}
-  function renderApps(apps){currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);const grid=$("#apps-grid");grid.replaceChildren();ordered.forEach((app,i)=>{const edit=appEdits[app.id]||{};const card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||applicationIcon(edit.name||app.name);const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});grid.append(card)});$("#apps-status").textContent=apps.length?apps.length+" Start Menu shortcuts found. "+(appsEditMode?"Tap to edit names/icons; drag to arrange.":"") :"No Start Menu shortcuts were found on this PC.";applyGridLayout("apps")}
+  function renderApps(apps){
+    currentApps=apps.slice();const ordered=appOrder.map(id=>apps.find(a=>a.id===id)).filter(Boolean);
+    apps.forEach(a=>{if(!ordered.some(x=>x.id===a.id))ordered.push(a)});appOrder=ordered.map(a=>a.id);
+    const query=($("#apps-search")?.value||"").trim().toLowerCase();
+    const allowed=Array.isArray(appProfiles[activeAppProfile])?new Set(appProfiles[activeAppProfile]):null;
+    const visible=ordered.filter(app=>(!allowed||allowed.has(app.id))&&(!query||String(appEdits[app.id]?.name||app.name||"").toLowerCase().includes(query)));
+    const grid=$("#apps-grid");grid.replaceChildren();
+    visible.forEach((app,i)=>{const edit=appEdits[app.id]||{},card=document.createElement("button");card.className="macro-card "+(edit.color||["blue","violet","cyan","amber","pink","green"][i%6]);card.type="button";card.draggable=appsEditMode;card.dataset.appId=app.id;
+      const icon=document.createElement("span");icon.className="tile-icon";icon.textContent=edit.icon||applicationIcon(edit.name||app.name);const title=document.createElement("b");title.textContent=edit.name||app.name;const hint=document.createElement("small");hint.textContent=appsEditMode?"Tap to edit · drag to arrange":"Launch on Windows";card.append(icon,title,hint);
+      card.addEventListener("click",()=>appsEditMode?openAppEdit(app):send({type:"app.open",id:app.id}));
+      card.addEventListener("dragstart",e=>{if(!appsEditMode){e.preventDefault();return}e.dataTransfer.setData("text/plain",app.id)});
+      card.addEventListener("dragover",e=>{if(appsEditMode)e.preventDefault()});
+      card.addEventListener("drop",e=>{if(!appsEditMode)return;e.preventDefault();const from=e.dataTransfer.getData("text/plain"),to=app.id,a=appOrder.indexOf(from),b=appOrder.indexOf(to);if(a<0||b<0||a===b)return;appOrder.splice(a,1);appOrder.splice(b,0,from);localStorage.setItem("keypanel-app-order",JSON.stringify(appOrder));renderApps(currentApps)});
+      grid.append(card);
+    });
+    $("#apps-status").textContent=ordered.length?visible.length+" apps shown · "+(activeAppProfile==="All apps"?"All apps":activeAppProfile)+(query?" · search: "+query:""):"No Start Menu shortcuts were found on this PC.";applyGridLayout("apps");
+  }
+  function refreshAppProfileSelect(){const select=$("#app-profile-select");if(!select)return;select.replaceChildren();const all=document.createElement("option");all.value="All apps";all.textContent="All apps";select.append(all);Object.keys(appProfiles).sort((a,b)=>a.localeCompare(b)).forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.append(option)});if(!Object.hasOwn(appProfiles,activeAppProfile))activeAppProfile="All apps";select.value=activeAppProfile;localStorage.setItem("keypanel-active-app-profile",activeAppProfile)}
+  function openAppProfileEditor(){const editing=activeAppProfile!=="All apps"&&Array.isArray(appProfiles[activeAppProfile]);$("#app-profile-name").value=editing?activeAppProfile:"";const selected=new Set(editing?appProfiles[activeAppProfile]:[]),host=$("#app-profile-app-list");host.replaceChildren();currentApps.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(app=>{const label=document.createElement("label");label.className="app-profile-choice";const check=document.createElement("input");check.type="checkbox";check.value=app.id;check.checked=selected.has(app.id);const name=document.createElement("span");name.textContent=app.name;label.append(check,name);host.append(label)});$("#app-profile-modal").dataset.editing=editing?"true":"false";$("#app-profile-delete").hidden=!editing;$("#app-profile-modal").classList.add("open")}
+  function saveAppProfile(){const name=$("#app-profile-name").value.trim();if(!name||name==="All apps"){notify("Enter a profile name other than All apps.");return}const selected=$("#app-profile-app-list input:checked").map(input=>input.value);appProfiles[name]=selected;activeAppProfile=name;localStorage.setItem("keypanel-app-profiles",JSON.stringify(appProfiles));refreshAppProfileSelect();$("#app-profile-modal").classList.remove("open");renderApps(currentApps);notify(name+" app profile saved with "+selected.length+" apps.")}
   function openAppEdit(app){const edit=appEdits[app.id]||{};$("#app-edit-name").value=edit.name||app.name;$("#app-edit-icon").value=edit.icon||"▣";$("#app-edit-modal").dataset.appId=app.id;$("#app-edit-modal").classList.add("open")}
   function updateMonitor(m){
     const cpu=Number.isFinite(m.cpu)?Math.max(0,Math.min(100,m.cpu)):0;
@@ -404,7 +426,7 @@
   document.addEventListener("dragover",e=>{if(arrangeMode&&e.target.closest(".arrange-item"))e.preventDefault()});
   document.addEventListener("drop",e=>{if(!arrangeMode||!arrangeSource)return;const target=e.target.closest(".arrange-item"),parent=target?.parentElement;if(!target||!parent||parent!==arrangeSource.parentElement)return;e.preventDefault();const r=target.getBoundingClientRect();parent.insertBefore(arrangeSource,e.clientY<r.top+r.height/2?target:target.nextSibling);localStorage.setItem(orderKey(parent),JSON.stringify([...parent.children].map((n,i)=>sortableId(n,i))));arrangeSource=null});
   document.addEventListener("dragend",()=>{arrangeSource=null});
-  document.addEventListener("click",e=>{const button=e.target.closest("[data-view]");if(button)showView(button.dataset.view)});
+  $("[data-view]").forEach(button=>button.addEventListener("click",e=>{e.preventDefault();showView(button.dataset.view)}));
   $$("[data-browser-hotkey]").forEach(b=>b.addEventListener("click",()=>{send({type:"hotkey",combo:b.dataset.browserHotkey});logCommand("Browser shortcut: "+b.textContent.trim())}));
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
   $("#edit-toggle").addEventListener("click",()=>{editMode=!editMode;$("#edit-toggle").classList.toggle("editing",editMode);$("#edit-toggle").querySelector("span").textContent=editMode?"Done editing":"Edit deck";renderMacros();notify(editMode?"Tap a tile to edit; use the arrows to arrange tiles.":"Deck layout saved.")});
@@ -508,6 +530,13 @@
   $("#app-edit-close").addEventListener("click",()=>$("#app-edit-modal").classList.remove("open"));
   document.addEventListener("keydown",e=>{if(e.altKey&&e.key>="1"&&e.key<="7"){e.preventDefault();showView(["deck","media","apps","numpad","mouse","system"][Number(e.key)-1])}else if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key>="1"&&e.key<="9"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){const m=macros[Number(e.key)-1];if(m){e.preventDefault();runMacro(m)}}else if(e.key==="Escape"){wakeStandby();$("#macro-modal").classList.remove("open");}});
   $("#refresh-apps").addEventListener("click",requestApps);
+  $("#apps-search").addEventListener("input",()=>renderApps(currentApps));
+  $("#app-profile-select").addEventListener("change",e=>{activeAppProfile=e.target.value;localStorage.setItem("keypanel-active-app-profile",activeAppProfile);renderApps(currentApps)});
+  $("#app-profile-create").addEventListener("click",openAppProfileEditor);
+  $("#app-profile-close").addEventListener("click",()=>$("#app-profile-modal").classList.remove("open"));
+  $("#app-profile-save").addEventListener("click",saveAppProfile);
+  $("#app-profile-delete").addEventListener("click",()=>{if(activeAppProfile==="All apps")return;delete appProfiles[activeAppProfile];localStorage.setItem("keypanel-app-profiles",JSON.stringify(appProfiles));activeAppProfile="All apps";refreshAppProfileSelect();$("#app-profile-modal").classList.remove("open");renderApps(currentApps);notify("Custom app profile deleted.")});
+  refreshAppProfileSelect();
   setConnected(false);
   if(connectionConfig){$("#modal-note").textContent="Restoring saved PC connection…";setTimeout(()=>openSocket(true),250)}
   // Chrome's own menu controls installation; KeyPanel does not add a second install button.
