@@ -155,7 +155,7 @@ assert.ok(html.includes('id="standby-fit"') && html.includes('value="contain"') 
 assert.ok(js.includes("function applyStandbyFit()") && js.includes("style.objectFit=fit"), "Image and video sizing must apply the selected fit mode");
 assert.ok(js.includes('localStorage.setItem("keypanel-standby-fit",fit)') && js.includes('$("#standby-apply").addEventListener("click"'), "Standby settings must be committed explicitly by Apply");
 
-assert.ok(html.includes('<option>Drawing Tools</option>'),"Drawing/Paint profile must be selectable");
+assert.ok(html.includes('<option>Drawing Tools</option>'),"Drawing Tools profile must be selectable");
 assert.ok(html.indexOf('id="visualizer-canvas"')<html.indexOf('id="track-title"'),"Live spectrum must appear above track title");
 assert.ok(!html.includes('id="album-art"'),"Old album icon box must be removed");
 for(const mode of ["scope","radial","blocks","columns"])assert.ok(html.includes('value="'+mode+'"'),"Additional Winamp-style visualizer "+mode+" must be selectable");
