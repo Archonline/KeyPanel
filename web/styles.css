@@ -458,11 +458,6 @@ body.maximized .surface-macros{gap:10px}
 
 
 /* Chrome PWA install affordance. */
-.install-app-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 11px;border:1px solid #344866;border-radius:10px;background:#142238;color:#dceaff;font:600 11px inherit;cursor:pointer;white-space:nowrap;transition:background .18s,border-color .18s,box-shadow .18s}
-.install-app-button>span{font-size:15px;line-height:1}
-.install-app-button.install-ready{border-color:#5a91d5;background:linear-gradient(135deg,#1c4774,#25365f);box-shadow:0 0 0 2px #4e8ed522}
-.install-app-button:disabled{opacity:.65;cursor:default}
-@media(max-width:520px){.install-app-button{min-height:31px;padding:0 8px;font-size:10px}.top-actions{gap:5px}}
 
 
 /* Standby settings apply controls. */
@@ -481,7 +476,7 @@ body.maximized .surface-macros{gap:10px}
 .visualizer-toolbar select{border:1px solid #30415d;border-radius:9px;background:#152136;color:#eaf2ff;padding:8px 10px;font-size:10px}
 .visualizer-toolbar span{font-size:9px;color:#7188a7}
 @media(orientation:landscape) and (max-height:600px) and (pointer:coarse){.media-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;text-align:left}.visualizer-top,.equalizer-heading,.equalizer-canvas,.visualizer-toolbar,.volume-row{grid-column:1/-1}.visualizer-top{height:78px}.track-info{grid-column:1/-1}.player-controls{grid-column:1/-1;margin:2px auto}.equalizer-canvas{height:78px}.visualizer-toolbar{justify-content:flex-start}}
-\n.arrange-global.editing{border-color:#299eea;color:#75d0ff;background:#102a43}.arrange-mode .arrange-item{outline:1px dashed #399fe8;outline-offset:3px;cursor:grab;touch-action:pan-y}.arrange-mode .arrange-item:active{cursor:grabbing}.touchpad-gestures{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px auto 0;color:#8ea0bb;font-size:11px}.touchpad-gestures button{min-width:42px;padding:9px 13px;border:1px solid #30415d;border-radius:10px;background:#152136;color:#eaf2ff;font-size:16px}.touchpad-gestures #zoom-reset{font-size:11px}.trackpad.right-clicked{border-color:#50b9ff;box-shadow:inset 0 0 0 2px #50b9ff44}\n
+\n.arrange-global.editing{border-color:#299eea;color:#75d0ff;background:#102a43}.arrange-mode .arrange-item{outline:1px dashed #399fe8;outline-offset:3px;cursor:grab;touch-action:pan-y}.arrange-mode .arrange-item:active{cursor:grabbing}.trackpad.right-clicked{border-color:#50b9ff;box-shadow:inset 0 0 0 2px #50b9ff44}\n
 /* Icon-only mode preserves each card's hit area while hiding its text labels. */
 .macro-grid.icons-only .macro-card{display:flex;align-items:center;justify-content:center;min-height:clamp(64px,11vw,112px);padding:10px}
 .macro-grid.icons-only .macro-card .tile-icon{font-size:clamp(25px,4.2vw,42px);margin:0}
