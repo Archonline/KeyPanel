@@ -29,6 +29,34 @@ internal static class Program
     private static int _activeSockets;
     private const int MaxConcurrentSockets = 3;
 
+
+    private static string LoadOrCreatePairingPin()
+    {
+        var configured = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
+        if (!string.IsNullOrWhiteSpace(configured) && System.Text.RegularExpressions.Regex.IsMatch(configured.Trim(), @"^\\d{6}$"))
+            return configured.Trim();
+
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyPanel");
+        var path = Path.Combine(directory, "pairing.pin");
+        try
+        {
+            Directory.CreateDirectory(directory);
+            if (File.Exists(path))
+            {
+                var saved = File.ReadAllText(path).Trim();
+                if (System.Text.RegularExpressions.Regex.IsMatch(saved, @"^\\d{6}$")) return saved;
+            }
+            var generated = Random.Shared.Next(100000, 999999).ToString();
+            File.WriteAllText(path, generated);
+            try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden); } catch { }
+            return generated;
+        }
+        catch
+        {
+            return Random.Shared.Next(100000, 999999).ToString();
+        }
+    }
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -36,8 +64,7 @@ internal static class Program
         // This deliberately removes TLS certificate provisioning and the
         // administrator-only HTTP.sys URL reservation bootstrap.
         ApplicationConfiguration.Initialize();
-        _pin = Environment.GetEnvironmentVariable("KEYPANEL_PIN");
-        if (string.IsNullOrWhiteSpace(_pin)) _pin = Random.Shared.Next(100000, 999999).ToString();
+        _pin = LoadOrCreatePairingPin();
 
         var menu = new ContextMenuStrip();
         var dashboard = new ToolStripMenuItem("Open Companion dashboard", null, (_, _) => ShowDashboard());
@@ -609,7 +636,7 @@ internal static class Program
                         authenticated = TryAuthenticate(remoteKey, suppliedPin, pin);
                         await Send(socket, new { type = authenticated ? "auth.ok" : "auth.error", message = authenticated ? "Paired" : "Invalid PIN or temporarily locked" });
                         if (!authenticated) return;
-                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-phone-layout-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
+                        await Send(socket, new { type = "server.info", buildId = "2027.01.02-auto-pair-standby-1", processId = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId });
                         SetStatus("KeyPanel Companion — connected to phone");
                         continue;
                     }
